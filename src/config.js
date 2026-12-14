@@ -29,6 +29,21 @@ export const config = {
     qrExpirationSeconds: Math.max(360, Number(env.QR_EXPIRATION_SECONDS || 600)),
   },
 
+  // WhatsApp Cloud API (Meta). Canal principal en México.
+  whatsapp: {
+    token: env.WHATSAPP_TOKEN || '',
+    phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID || '',
+    appSecret: env.WHATSAPP_APP_SECRET || '',
+    verifyToken: env.WHATSAPP_VERIFY_TOKEN || '',
+    // Número público del bot en formato internacional sin "+", para links wa.me (ej. 5215512345678)
+    number: (env.WHATSAPP_NUMBER || '').replace(/\D/g, ''),
+    apiVersion: env.WHATSAPP_API_VERSION || 'v21.0',
+    // Plantillas aprobadas por Meta para escribir fuera de la ventana de 24 h (opcionales)
+    templateSale: env.WHATSAPP_TEMPLATE_SALE || '',
+    templateOtp: env.WHATSAPP_TEMPLATE_OTP || '',
+    templateLang: env.WHATSAPP_TEMPLATE_LANG || 'es_MX',
+  },
+
   telegram: {
     token: env.TELEGRAM_BOT_TOKEN || '',
     botUsername: env.TELEGRAM_BOT_USERNAME || '',

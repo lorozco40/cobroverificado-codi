@@ -4,46 +4,50 @@
 
 ```mermaid
 flowchart LR
-  subgraph Clientes
-    C1[Comprador en Telegram]
-    C2[Comprador en la web]
-    V[Comercio en Telegram / panel web]
+  subgraph Usuarios
+    C1[Cliente en WhatsApp]
+    C2[Cliente en la web / link de pago]
+    V[Comercio en WhatsApp / panel web]
   end
   subgraph CobraYa["CobraYa (Node.js, un proceso)"]
-    BOT[bot.js<br/>grammY]
+    WA[channels/whatsapp.js<br/>Cloud API]
+    TG[channels/telegram.js<br/>opcional]
+    ENG[engine.js<br/>conversación]
     WEB[app.js<br/>Express + vistas]
-    ORD[orders.js<br/>pedidos y conciliación]
+    ORD[orders.js · paymentLinks.js<br/>cobros y conciliación]
     MER[merchants.js<br/>comercios y catálogo]
     AI[ai.js<br/>LLM o reglas]
     WH[webhooks.js<br/>firma + idempotencia]
     DB[(SQLite)]
     BUS((bus de eventos))
   end
+  META[Meta<br/>WhatsApp Cloud API]
   PEY[API de Pey<br/>CoDi / Banxico]
-  BANK[App bancaria del comprador]
-  LLM[Anthropic / OpenAI<br/>opcional]
+  BANK[App bancaria del cliente]
 
-  C1 <--> BOT
+  C1 <--> META <--> WA --> ENG
+  TG --> ENG
+  V <--> META
   C2 <--> WEB
-  V <--> BOT
-  V <--> WEB
-  BOT --> AI --> LLM
-  BOT --> ORD
+  ENG --> AI
+  ENG --> ORD
   WEB --> ORD
   ORD --> PEY
   MER --> PEY
   PEY -- QR / push --> BANK
-  PEY -- webhook firmado --> WH --> ORD --> BUS --> BOT
+  PEY -- webhook firmado --> WH --> ORD --> BUS --> ENG
   ORD --- DB
   MER --- DB
 ```
+
+El motor de conversación (`engine.js`) no sabe de qué canal viene el mensaje: recibe eventos `{chatId: 'wa:…'|'tg:…', type, text, buttonId}` y responde con `{text, buttons, image}`. Cada adaptador traduce al formato de su plataforma. Agregar otro canal (Messenger, Instagram) es escribir otro adaptador.
 
 ## Flujo de pago (bot)
 
 ```mermaid
 sequenceDiagram
-  participant Cl as Comprador
-  participant Bot as Bot CobraYa
+  participant Cl as Cliente (WhatsApp)
+  participant Bot as CobraYa
   participant Pey as Pey / CoDi
   participant Co as Comercio
   Cl->>Bot: "quiero 3 de pastor y una horchata"
@@ -69,15 +73,33 @@ sequenceDiagram
 | Cobro con QR | `POST /codi/qr` | `amount`, `concept` (≤40), `expiration` (≥360 s), `numRef` (1–7 dígitos), `generateImage`, `bankAccountId`, `metadata` |
 | Cobro push al celular | `POST /codi/pn` | `amount` (≤ $1,000,000), `phoneNumber` (10 dígitos), resto igual |
 | Respaldo de conciliación | `GET /transaction/codi/qr/{id}` | Botón "Ya pagué": consulta los pagos del QR si el webhook no llegó |
-| Webhooks | `codi.qr.payment_received`, `codi.pn.payment_received`, `payment_link.status_updated`, cuenta bancaria actualizada | Firmados con Standard Webhooks; `webhook-id` sirve para deduplicar |
+| Webhooks | `codi.qr.payment_received`, `codi.pn.payment_received`, `payment_link.status_updated`, cuenta bancaria actualizada | Firmados con Standard Webhooks; `webhook-id` sirve para deduplicar. **Pey no documenta eventos de rechazo**: los manejamos de forma defensiva (ver README) y por expiración |
 
 Autenticación: `Authorization: Bearer <PEY_API_KEY>`. Base: `https://api.pey.mx` (no hay sandbox).
+
+**Cómo se valida sin sandbox:** pruebas automáticas con el payload documentado, modo demo que genera el mismo evento y `npm run pey:probe`, que hace llamadas reales con un QR de $0.01 e imprime las respuestas crudas para comparar con estos supuestos.
 
 **Supuestos a confirmar con Pey** (la documentación pública no los detalla):
 
 - El payload exacto del webhook de "cuenta bancaria actualizada". El código espera `bankAccountId` y `codiStatus`.
 - Si la `metadata` que mandamos al crear el QR regresa como `metadata.externalMetadata` en el webhook. El código busca en ambas y, como respaldo, por id del QR y por `numRef` + cuenta.
 - Que una sola API key pueda registrar y cobrar a nombre de varias cuentas (`bankAccountId`). Así lo sugiere la API, pero hay que confirmar los términos comerciales para un modelo de plataforma.
+
+## WhatsApp Cloud API
+
+| Pieza | Implementación |
+|---|---|
+| Verificación del webhook | `GET /webhooks/whatsapp` responde `hub.challenge` si `hub.verify_token` coincide |
+| Autenticidad | `X-Hub-Signature-256` = HMAC-SHA256 del cuerpo crudo con el App Secret; si no coincide → 401 |
+| Reintentos de Meta | Se responde 200 de inmediato y se deduplica por id de mensaje (`webhook_events`) |
+| Botones | Mensajes interactivos de respuesta: máximo 3, título ≤ 20 caracteres |
+| QR | Se sube la imagen a `/{phone-number-id}/media` y se envía por id |
+| Cobro push | En WhatsApp ya conocemos el celular del cliente: el cobro CoDi va a ese número (con opción "otro número") |
+| Ventana de 24 h | Responder al cliente es gratis dentro de la ventana; para avisar al comercio fuera de ella se usan plantillas aprobadas (opcionales) |
+
+## Links de pago
+
+Un link (`/l/:code`) tiene concepto y monto fijos. Cada visita crea un cobro nuevo (`kind = CHARGE`, `link_id`) con el nombre del pagador en el concepto, así el comercio sabe quién pagó cada anticipo o boleto. El panel muestra cuántos pagos y cuánto se ha cobrado por link.
 
 ## Estados de un pedido
 
@@ -90,7 +112,7 @@ stateDiagram-v2
   PENDING --> EXPIRED: vence sin pago (10 min)
   EXPIRED --> PAID: llega un pago tardío (el banco ya lo aceptó)
   PAID --> PAID: pago extra → alerta al comercio para devolver
-  PENDING --> FAILED: Pey rechaza el cobro
+  PENDING --> FAILED: Pey rechaza el cobro o llega un evento de rechazo
 ```
 
 Entrega (solo pedidos pagados, solo avanza): `NEW → PREPARING → READY → DELIVERED`, con aviso al cliente en cada paso.

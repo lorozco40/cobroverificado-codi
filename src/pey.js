@@ -11,7 +11,7 @@ export class PeyError extends Error {
   }
 }
 
-async function request(method, path, body) {
+export async function request(method, path, body) {
   const res = await fetch(`${config.pey.baseUrl}${path}`, {
     method,
     headers: {

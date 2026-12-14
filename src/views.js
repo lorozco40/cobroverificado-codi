@@ -61,18 +61,18 @@ const codiGuide = `<details class="card"><summary>¿Primera vez pagando con CoDi
 <li>Listo: el pago llega en segundos y aquí verás la confirmación.</li></ol>
 <p class="muted small">No necesitas tarjeta ni dar tus datos bancarios: el pago sale de tu cuenta y tu banco lo autoriza.</p></details>`;
 
-export function homePage() {
+export function homePage(onb = {}) {
   return layout('Inicio', `
 <div class="card"><h1>Cobra con CoDi en minutos</h1>
-<p class="muted">Para fondas, tienditas, emprendedores y servicios. Sin terminal y sin comisión de tarjeta: el dinero cae directo en tu cuenta.
-Da de alta tu negocio, arma tu catálogo platicando con el bot y comparte tu link o QR.</p>
+<p class="muted">Lo que hoy cobras por transferencia y confirmas a mano revisando capturas, CobraYa lo cobra con CoDi y lo confirma solo.
+Pedidos por WhatsApp, anticipos de reservas, boletos o servicios: el dinero cae directo en tu cuenta y te avisamos al instante. Sin terminal y sin comisión de tarjeta.</p>
 <a class="btn" href="/alta">Dar de alta mi negocio</a>
-${config.telegram.botUsername ? ` <a class="btn alt" href="https://t.me/${h(config.telegram.botUsername)}?start=comercio">Hacerlo desde Telegram</a>` : ''}
+${onb.wa ? ` <a class="btn alt" href="${h(onb.wa)}">💬 Hacerlo por WhatsApp</a>` : ''}${onb.tg ? ` <a class="btn alt" href="${h(onb.tg)}">Telegram</a>` : ''}
 </div>
 <div class="grid">
  <div class="card"><h2>1. Tu CLABE</h2><p class="muted">La registramos en CoDi (Banxico) a tu nombre. Nadie más toca tu dinero.</p></div>
  <div class="card"><h2>2. Tu catálogo</h2><p class="muted">Escríbelo o manda foto del menú; la IA lo arma y tú lo confirmas.</p></div>
- <div class="card"><h2>3. Vende</h2><p class="muted">Link de tienda, QR de mostrador o bot que vende por ti.</p></div>
+ <div class="card"><h2>3. Cobra</h2><p class="muted">Bot de WhatsApp que vende por ti, link de pago para anticipos o QR de mostrador.</p></div>
 </div>`);
 }
 
@@ -109,7 +109,7 @@ export function loginPage({ step = 'slug', slug = '', error, notice, demoCode } 
 ${error ? `<p class="err">${h(error)}</p>` : ''}${notice ? `<p class="ok">${h(notice)}</p>` : ''}${body}</div>`);
 }
 
-export function storePage(merchant, products, { blocked } = {}) {
+export function storePage(merchant, products, { blocked, chat = {} } = {}) {
   const list = products.map((p) => `
   <div class="prod" data-id="${p.id}" data-price="${p.price}">
     <div><b>${h(p.name)}</b><div class="muted">${money(p.price)}${p.description ? ` · ${h(p.description)}` : ''}</div></div>
@@ -117,7 +117,7 @@ export function storePage(merchant, products, { blocked } = {}) {
   </div>`).join('');
   return layout(merchant.name, `
 <h1>${h(merchant.name)} ${merchant.verified ? '<span class="badge ACTIVE" title="Tienda verificada">✔ Verificada</span>' : ''}</h1>
-<p class="muted">Paga con CoDi desde la app de tu banco.</p>
+<p class="muted">Paga con CoDi desde la app de tu banco.${chat.wa ? ` · <a href="${h(chat.wa)}">💬 Pedir por WhatsApp</a>` : ''}</p>
 ${blocked ? `<p class="demo">${h(blocked)}</p>` : ''}
 <div class="card" id="store" data-slug="${h(merchant.slug)}">${list || '<p class="muted">Aún no hay productos.</p>'}
  <div class="total"><span>Total</span><span id="total">$0.00</span></div></div>
@@ -162,13 +162,17 @@ ${lines ? `<div class="card"><table>${lines}<tr><td><b>Total</b></td><td style="
 ${order.status === 'PAID' ? '' : `<div id="guide">${codiGuide}</div>`}`, { scripts: ['pay.js'] });
 }
 
-function telegramBox(merchant, linkUrl) {
-  if (merchant.telegram_chat_id) return '<p class="muted small">✔ Telegram vinculado: ahí recibes avisos de venta y tus códigos de acceso.</p>';
-  if (!linkUrl) return '<p class="alert">Configura un bot de Telegram para poder volver a entrar a tu panel y recibir avisos de venta.</p>';
-  return `<p class="alert">Vincula tu Telegram para recibir avisos de venta y poder volver a entrar a tu panel:<br><a class="btn sm" href="${h(linkUrl)}" target="_blank" rel="noopener">Vincular Telegram</a></p>`;
+function chatBox(merchant, canLink) {
+  if (merchant.chat_id) {
+    const canal = merchant.chat_id.startsWith('wa:') ? 'WhatsApp' : 'Telegram';
+    return `<p class="muted small">✔ ${canal} vinculado: ahí recibes avisos de venta y tus códigos de acceso.</p>`;
+  }
+  if (!canLink.wa && !canLink.tg) return '<p class="alert">Configura WhatsApp (o Telegram) para recibir avisos de venta y poder volver a entrar a tu panel.</p>';
+  return `<p class="alert">Vincula tu WhatsApp para recibir avisos de venta y poder volver a entrar a tu panel:<br>
+   ${canLink.wa ? '<a class="btn sm" href="/panel/vincular/wa" target="_blank" rel="noopener">💬 Vincular WhatsApp</a> ' : ''}${canLink.tg ? '<a class="btn alt sm" href="/panel/vincular/tg" target="_blank" rel="noopener">Telegram</a>' : ''}</p>`;
 }
 
-export function panelPage(merchant, { products, orders, payments, summary, storeUrl, botUrl, linkUrl, flash, csrf }) {
+export function panelPage(merchant, { products, orders, payments, summary, storeUrl, chat = {}, canLink = {}, links = [], flash, csrf }) {
   const f = csrfField(csrf);
   const prodRows = products.map((p) => `<tr><td>${h(p.name)}</td>
    <td><form method="post" action="/panel/productos/${p.id}/precio" style="display:flex;gap:6px;align-items:center;margin:0">${f}
@@ -194,7 +198,7 @@ ${merchant.suspended ? '<p class="alert">Tu tienda está suspendida por reportes
 ${merchant.codi_status !== 'ACTIVE' ? '<p class="demo">Banxico está activando tu cuenta para CoDi (suele tardar unos 5 días hábiles). Mientras tanto arma tu catálogo: en cuanto se active podrás cobrar.</p>' : ''}
 ${flash ? `<p class="ok" role="status">${h(flash)}</p>` : ''}
 ${extras.length ? `<p class="alert">⚠️ Recibiste ${extras.length} pago(s) extra sobre pedidos ya pagados (posible doble pago). Revisa “Pagos recibidos” y devuelve el excedente al cliente.</p>` : ''}
-${telegramBox(merchant, linkUrl)}
+${chatBox(merchant, canLink)}
 <div class="grid">
  <div class="card"><div class="muted">Cobrado hoy</div><div class="stat">${money(summary.todayTotal)}</div><div class="muted">${summary.todayCount} pagos</div></div>
  <div class="card"><div class="muted">Total cobrado</div><div class="stat">${money(summary.allTotal)}</div><div class="muted">${summary.allCount} pagos</div></div>
@@ -202,9 +206,20 @@ ${telegramBox(merchant, linkUrl)}
 </div>
 <div class="card"><h2>Comparte tu tienda</h2>
  <label>Link de tu tienda</label><code class="box">${h(storeUrl)}</code>
- ${botUrl ? `<label>Bot vendedor en Telegram</label><code class="box">${h(botUrl)}</code>` : ''}
+ ${chat.wa ? `<label>Pedidos por WhatsApp (tu bot vendedor)</label><code class="box">${h(chat.wa)}</code>` : ''}
+ ${chat.tg ? `<label>Pedidos por Telegram</label><code class="box">${h(chat.tg)}</code>` : ''}
  <p><a class="btn alt" href="/panel/qr-mostrador" target="_blank">🖨️ QR de mostrador para imprimir</a></p>
 </div>
+<div class="card"><h2>Links de pago</h2>
+ <p class="muted small">Un link fijo para cobrar lo mismo a muchas personas: anticipos de reserva, boletos, clases, cuotas. Cada quien recibe su propio QR y el pago se confirma solo.</p>
+ <table>${links.map((l) => `<tr><td><b>${h(l.title)}</b><br><code class="small">${h(config.baseUrl)}/l/${h(l.code)}</code></td><td>${money(l.amount)}</td>
+   <td class="small">${l.paid_count} pagos<br>${money(l.collected)}</td>
+   <td><form method="post" action="/panel/links/${l.id}/borrar" class="inline">${f}<button class="btn danger sm">Desactivar</button></form></td></tr>`).join('') || '<tr><td class="muted">Aún no tienes links</td></tr>'}</table>
+ <form method="post" action="/panel/links" class="row" style="margin-top:10px">${f}
+  <div><label>Concepto</label><input name="title" maxlength="40" required placeholder="Anticipo de reserva"></div>
+  <div><label>Monto</label><input name="amount" type="number" step="0.01" min="1" required></div>
+  <div style="flex:0;align-self:end"><button class="btn">Crear link</button></div>
+ </form></div>
 <div class="card"><h2>Cobro rápido</h2>
  <form method="post" action="/panel/cobro" class="row">${f}
   <div><label>Monto</label><input name="amount" type="number" step="0.01" min="1" required></div>
@@ -235,6 +250,26 @@ ${products.length ? `<p class="muted">La IA entendió esto. Corrige nombres o pr
 <p><button class="btn">Publicar productos</button> <a class="btn alt" href="/panel">Cancelar</a></p></form>`
     : `<p class="err">No encontré productos con precio en:</p><code class="box">${h(raw)}</code><p class="muted">Prueba así: "Torta $55, refresco 25".</p><a class="btn alt" href="/panel">Volver</a>`}
 </div>`, { nav: '<a href="/panel">Mi panel</a>' });
+}
+
+export function paymentLinkPage(link, merchant, { blocked, error, values = {} } = {}) {
+  return layout(`${link.title} · ${merchant.name}`, `
+<div class="card" style="max-width:520px;margin:14px auto">
+ <p class="muted" style="margin:0">${h(merchant.name)} ${merchant.verified ? '<span class="badge ACTIVE">✔ Verificada</span>' : ''}</p>
+ <h1>${h(link.title)}</h1>
+ <div class="stat">${money(link.amount)}</div>
+ ${blocked ? `<p class="demo">${h(blocked)}</p>` : ''}${error ? `<p class="err">${h(error)}</p>` : ''}
+ <form method="post" action="/l/${h(link.code)}" style="margin-top:14px">
+  <label>Tu nombre (para que ${h(merchant.name)} sepa quién pagó)</label><input name="payerName" maxlength="25" value="${h(values.payerName)}" autocomplete="name">
+  <label>¿Cómo quieres pagar?</label>
+  <select name="method" id="method"><option value="QR">Mostrar QR CoDi para escanear</option><option value="PN" ${values.method === 'PN' ? 'selected' : ''}>Mandar cobro a mi celular (CoDi)</option></select>
+  <div id="phoneBox" ${values.method === 'PN' ? '' : 'hidden'}><label>Celular (10 dígitos, ligado a tu app bancaria)</label><input name="phone" inputmode="numeric" maxlength="10" value="${h(values.phone)}"></div>
+  <button class="btn" ${blocked ? 'disabled' : ''}>Pagar ${money(link.amount)}</button>
+ </form>
+ <p class="muted small">El pago va directo a la cuenta de ${h(merchant.name)} por CoDi (Banxico). Recibirás confirmación al instante.</p>
+</div>
+${codiGuide}
+<p class="muted small" style="text-align:center"><a href="/t/${h(merchant.slug)}/reportar">¿Algo raro con este cobro? Repórtalo</a></p>`, { scripts: ['link.js'] });
 }
 
 export function counterQrPage(merchant, order) {

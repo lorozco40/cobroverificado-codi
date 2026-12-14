@@ -6,7 +6,7 @@
 
 Por qué este nicho primero:
 
-- Ya venden por WhatsApp o Telegram y confirman transferencias a mano: el dolor es diario y visible.
+- Ya venden por WhatsApp y confirman transferencias a mano: el dolor es diario y visible.
 - Ticket bajo y frecuente: la comisión de tarjeta pesa más que en otros giros.
 - El flujo "pedido → pago → preparando → listo" es exactamente lo que hace el bot.
 - Se recomiendan entre ellos (mismo mercado, misma colonia): crecimiento de boca en boca.

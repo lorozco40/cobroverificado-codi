@@ -40,7 +40,11 @@ function migrate(d) {
       tax_id TEXT,
       bank_account_id TEXT,
       codi_status TEXT NOT NULL DEFAULT 'PENDING',
-      telegram_chat_id TEXT,
+      chat_id TEXT,                     -- canal + id: 'wa:5215512345678' o 'tg:123456'
+      api_key_hash TEXT,                -- API para desarrolladores del comercio (solo hash)
+      api_key_prefix TEXT,
+      webhook_url TEXT,                 -- webhook saliente del comercio
+      webhook_secret_enc TEXT,
       verified INTEGER NOT NULL DEFAULT 0,
       suspended INTEGER NOT NULL DEFAULT 0,
       is_open INTEGER NOT NULL DEFAULT 1,
@@ -76,6 +80,8 @@ function migrate(d) {
       customer_phone_enc TEXT,
       customer_phone_last4 TEXT,
       customer_key TEXT,               -- HMAC de chat/teléfono/IP para límites sin guardar el dato en claro
+      reference TEXT,                  -- referencia externa del comercio (API)
+      link_id INTEGER,                 -- link de pago que originó el cobro
       num_ref TEXT,
       pey_id TEXT,
       qr_string TEXT,
@@ -129,6 +135,30 @@ function migrate(d) {
       merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
       csrf TEXT NOT NULL,
       expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Links de pago reutilizables (tipo Mercado Pago): cada visita genera su propio cobro CoDi.
+    CREATE TABLE IF NOT EXISTS payment_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      amount REAL NOT NULL CHECK (amount > 0),
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Entregas de webhooks salientes a sistemas de los comercios (con reintentos).
+    CREATE TABLE IF NOT EXISTS outbound_events (
+      id TEXT PRIMARY KEY,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      delivered INTEGER NOT NULL DEFAULT 0,
+      last_status INTEGER,
+      next_attempt_at TEXT NOT NULL DEFAULT (datetime('now')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 

@@ -1,0 +1,81 @@
+# Justificación del proyecto
+
+## La premisa del hackatón
+
+> "Arranca con un solo cobro. Piensa en algo que hoy se paga con una transferencia y que alguien tiene que confirmar a mano."
+
+**Nuestra respuesta:** en México millones de pequeños negocios venden por WhatsApp y cobran con **"mándame tu captura de la transferencia"**. Alguien tiene que abrir la app del banco, buscar el depósito, compararlo con el pedido y responder "ya quedó". CobraYa reemplaza ese paso manual con **un cobro CoDi que se confirma solo** y marca el pedido como pagado.
+
+Cubrimos los tres ejemplos de la convocatoria con el mismo motor:
+
+| Ejemplo de la convocatoria | En CobraYa |
+|---|---|
+| Un checkout que marque un pedido como pagado | Tienda web y bot de WhatsApp: pedido → cobro CoDi → webhook → **PAGADO** → aviso al cliente y al comercio |
+| Confirmar una reserva cuando llega el anticipo | **Link de pago** reutilizable ("Anticipo de reserva $500"): cada persona recibe su cobro y queda registrado quién pagó |
+| Habilitar la entrada a un evento al recibir el pago | Mismo link de pago con comprobante (#código) que se muestra en la puerta (validación en el roadmap) |
+
+## El problema, con datos
+
+- **WhatsApp es el canal de venta del pequeño negocio.** Alrededor del 92 % de la población mexicana usa WhatsApp y cerca del 70 % de los negocios usa la herramienta de negocios de la plataforma (Milenio, citando a Meta). México es el segundo mercado más importante de América Latina para WhatsApp Business.
+- **Los clientes prefieren comprar platicando.** 69–71 % de los usuarios en México prefiere tratar con empresas por mensajería (Kantar, citado por Forbes y Expansión). NielsenIQ ubica a WhatsApp como la red social más usada para concretar compras.
+- **Hoy el cobro en el chat es manual.** Meta lanzó en 2025 una función para que los negocios compartan su **CLABE** en el chat: el cliente transfiere, pero **la confirmación sigue siendo a mano** (captura y revisión en el banco).
+- **La tarjeta sale cara.** Un link de pago de Mercado Pago cobra 3.49 % + $4 + IVA por venta con dinero al instante (tarifa publicada en su sitio). CoDi no cobra comisión por operación (Banxico).
+
+## Por qué CoDi (y su riesgo, dicho de frente)
+
+**A favor**
+
+- Sin comisión por transacción, 24×7, el dinero llega en segundos a la cuenta del comercio (Banxico).
+- Pago desde la app del banco que el cliente ya tiene: sin tarjeta y sin compartir datos bancarios.
+- Confirmación automática por webhook: es exactamente lo que resuelve "alguien tiene que confirmar a mano".
+
+**El riesgo**
+
+- La adopción de CoDi ha sido baja: unos **17.8 millones de operaciones acumuladas** en seis años (a septiembre de 2025), según datos citados por DPL News y El Financiero.
+- **Nuestra tesis:** CoDi no falló por la tecnología sino por la **distribución y la experiencia**. El comercio necesitaba la app de su banco, generar el QR a mano y confirmar el pago él mismo. CobraYa pone CoDi **donde ya ocurre la venta (WhatsApp)** y lo vuelve automático.
+- **El momento es favorable:** Banxico anunció en 2026 una reforma regulatoria para simplificar los pagos digitales y declaró prioritaria la adopción de CoDi y DiMo en comercios (Bloomberg Línea). La ABM evalúa integrar CoDi y DiMo.
+
+## ¿Existe algo similar?
+
+| Solución | Qué hace | Qué le falta frente a CobraYa |
+|---|---|---|
+| **Mercado Pago, link de pago** | Link para cobrar por WhatsApp o redes con tarjeta, SPEI, efectivo | Comisión de 3.49 % + $4 + IVA con dinero al instante; no toma pedidos ni conversa |
+| **Función CLABE de WhatsApp Business** (Meta, 2025) | Compartir la CLABE en el chat | No genera cobro ni confirma el pago: sigue la captura manual |
+| **Apps bancarias con CoDi** (BBVA y otras) | El comercio genera un QR CoDi desde su app | Manual, un banco a la vez, sin pedidos ni avisos al cliente |
+| **Pey** (API CoDi) | Infraestructura CoDi para integrarla en tu negocio; software para restaurantes | Es infraestructura para quien programa; CobraYa es el producto listo para quien no programa (y usa Pey por dentro) |
+| **Chatbots de pedidos por WhatsApp** (Chat2Order, Aurora Inbox, Whatbot, Chakra y otros) | Toman pedidos y comparten un link de pago | Cobran con link de tarjeta o confirman a mano; no usan CoDi con confirmación automática y sin comisión |
+
+**Diferenciador:** somos los únicos de esta lista que juntan **las tres piezas** en un solo flujo:
+
+1. **Conversación:** pedido en lenguaje natural por WhatsApp.
+2. **Cobro sin comisión de tarjeta:** CoDi vía Pey, directo a la CLABE del comercio.
+3. **Confirmación automática:** webhook → pagado → avisos, sin capturas.
+
+Todo sin que el comercio programe nada.
+
+## ¿Qué lo hace "tipo Mercado Pago"?
+
+| Mercado Pago | CobraYa | Estado |
+|---|---|---|
+| Link de pago para compartir | Links de pago CoDi reutilizables con registro de quién pagó | ✅ |
+| QR en el mostrador | QR de mostrador de monto abierto, imprimible | ✅ |
+| Checkout para sitio web | Tienda web con carrito y checkout CoDi | ✅ |
+| Notificaciones de venta | Aviso por WhatsApp al comercio y al cliente | ✅ |
+| Panel de ventas | Panel con pagos, pedidos, estados de entrega y links | ✅ |
+| API y webhooks para desarrolladores | API v1 con llave por comercio y webhooks salientes firmados | 🔜 roadmap |
+| Tarjeta, meses sin intereses | Fuera de alcance: nuestro diferenciador es CoDi sin comisión | — |
+
+## Fuentes
+
+- Milenio, "México, segundo mercado más importante de AL para WhatsApp Business": https://www.milenio.com/negocios/mexico-segundo-mercado-mas-importante-de-al-para-whatsapp-business-m
+- Forbes México (Kantar, 69 % prefiere mensajería): https://forbes.com.mx/?p=1339657
+- Expansión (Kantar, 71 %): https://expansion.mx/tecnologia/2025/03/11/mexicanos-confia-whatsapp-comunicarse-empresas
+- Merca2.0 (NielsenIQ, WhatsApp red social de compra): https://www.merca20.com/?p=12538884
+- Emprendedor.com (función CLABE en WhatsApp): https://emprendedor.com/whatsapp-nueva-funcion-clabe-negocios-mexico/
+- Mercado Pago, link de pago (comisiones): https://www.mercadopago.com.mx/herramientas-para-vender/link-de-pago
+- Banxico, CoDi: https://www.banxico.org.mx/sistemas-de-pago/codi-cobro-digital-banco-me.html
+- DPL News, "¿Por qué fracasó CoDi?": https://dplnews.com/por-que-fracaso-codi-pagos-qr-mexico/
+- El Financiero (CoDi a junio 2024): https://www.elfinanciero.com.mx/opinion/colaborador-invitado/2026/04/28/pagos-digitales-en-mexico-mas-alla-del-anuncio-hacia-la-ejecucion/
+- Bloomberg Línea (reforma de Banxico 2026): https://www.bloomberglinea.com/latinoamerica/mexico/banxico-pisa-el-acelerador-en-pagos-digitales-y-anuncia-reforma-regulatoria-para-simplificar-uso/
+- Pey: https://pey.mx · Documentación: https://docs.pey.mx
+- Chat2Order (App Store): https://apps.apple.com/mx/app/chat2order/id6748036773

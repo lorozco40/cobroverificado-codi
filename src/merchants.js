@@ -23,7 +23,7 @@ function uniqueSlug(name) {
   return slug;
 }
 
-export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON', taxId, telegramChatId }) {
+export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON', taxId, chatId }) {
   name = String(name || '').trim().slice(0, 80);
   ownerName = String(ownerName || name).trim().slice(0, 120);
   clabe = cleanClabe(clabe);
@@ -39,18 +39,19 @@ export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON'
 
   const db = getDb();
   const slug = uniqueSlug(name);
-  const info = db.prepare(`INSERT INTO merchants (slug, name, owner_name, clabe_enc, clabe_last4, entity, tax_id, bank_account_id, codi_status, telegram_chat_id)
+  const info = db.prepare(`INSERT INTO merchants (slug, name, owner_name, clabe_enc, clabe_last4, entity, tax_id, bank_account_id, codi_status, chat_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(slug, name, ownerName, encrypt(clabe), clabe.slice(-4), entity, taxId, account.id || null, account.codiStatus || 'PENDING', telegramChatId ? String(telegramChatId) : null);
+    .run(slug, name, ownerName, encrypt(clabe), clabe.slice(-4), entity, taxId, account.id || null, account.codiStatus || 'PENDING', chatId ? String(chatId) : null);
   return getMerchantById(Number(info.lastInsertRowid));
 }
 
 export const getMerchantById = (id) => getDb().prepare('SELECT * FROM merchants WHERE id = ?').get(id);
 export const getMerchantBySlug = (slug) => getDb().prepare('SELECT * FROM merchants WHERE slug = ?').get(String(slug || ''));
-export const getMerchantByChat = (chatId) => getDb().prepare('SELECT * FROM merchants WHERE telegram_chat_id = ? ORDER BY id DESC').get(String(chatId));
+// chatId lleva el canal como prefijo: 'wa:5215512345678' (WhatsApp) o 'tg:123' (Telegram).
+export const getMerchantByChat = (chatId) => getDb().prepare('SELECT * FROM merchants WHERE chat_id = ? ORDER BY id DESC').get(String(chatId));
 
-export function linkTelegram(merchantId, chatId) {
-  getDb().prepare('UPDATE merchants SET telegram_chat_id = ? WHERE id = ?').run(String(chatId), merchantId);
+export function linkChat(merchantId, chatId) {
+  getDb().prepare('UPDATE merchants SET chat_id = ? WHERE id = ?').run(String(chatId), merchantId);
 }
 
 export function setOpen(merchantId, open) {

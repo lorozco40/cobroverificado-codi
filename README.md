@@ -1,130 +1,137 @@
 # CobraYa 💸
 
-**Cobros CoDi para pequeños negocios, sin terminal, sin comisión de tarjeta y sin saber programar.**
+**Lo que hoy se cobra por transferencia y alguien confirma a mano revisando capturas, CobraYa lo cobra con CoDi y lo confirma solo.**
 
-El comercio se da de alta platicando con un bot de Telegram (o en la web): da su CLABE, escribe o fotografía su menú y la IA arma el catálogo. En un minuto tiene:
+Proyecto para el **Hackatón México de Pey** · CoDi® vía la [API de Pey](https://docs.pey.mx).
 
-- 🛒 **Tienda web** con link para compartir y checkout CoDi (QR o cobro directo al celular).
-- 🤖 **Bot vendedor**: sus clientes piden en lenguaje natural (_"quiero 3 de pastor y una horchata"_), el bot arma el pedido, cobra con CoDi y avisa al comercio cuando entra el dinero.
-- 🧾 **QR de mostrador imprimible** (monto abierto, no vence) y panel de ventas con estados de entrega.
-- 🔒 **Seguro por diseño**: webhooks firmados, pagos parciales y dobles detectados, acceso con códigos de un solo uso, datos cifrados y límites antifraude ([detalle](docs/SEGURIDAD.md)).
+El pequeño negocio vende por WhatsApp y cobra con "mándame tu captura". CobraYa le da en un minuto, sin programar:
 
-El dinero llega **directo a la CLABE del comercio** vía CoDi (Banxico). CobraYa nunca toca los fondos.
+- 💬 **Bot vendedor en WhatsApp**: el cliente pide como platica (_"quiero 3 de pastor y una horchata"_), el bot arma el pedido, manda el cobro CoDi (QR o directo a su celular) y **marca el pedido como pagado cuando llega el dinero**. Avisa al cliente y al comercio.
+- 🔗 **Links de pago** reutilizables para anticipos, reservas, boletos o clases: cada persona recibe su cobro y queda registrado quién pagó.
+- 🛒 **Tienda web** con checkout CoDi y 🧾 **QR de mostrador** imprimible.
+- 📊 **Panel** con pagos, pedidos (preparando → listo → entregado) y links.
+- 🔒 **Seguro por diseño**: webhooks firmados e idempotentes, pagos parciales y dobles detectados, datos cifrados, acceso con códigos de un solo uso y antifraude ([detalle](docs/SEGURIDAD.md)).
 
-Construido para hackatón sobre la [API de Pey](https://docs.pey.mx).
+El dinero llega **directo a la CLABE del comercio** (cada cobro lleva su `bankAccountId`). CobraYa nunca toca los fondos.
 
 | Tienda | Pago con QR | Pago confirmado |
 |---|---|---|
 | ![Tienda](docs/img/tienda.png) | ![Pago](docs/img/pago-qr.png) | ![Pagado](docs/img/pagado.png) |
 
-> 📄 Documentación: [Idea y pitch](docs/IDEA.md) · [Caso de negocio](docs/CASO-NEGOCIO.md) · [Seguridad](docs/SEGURIDAD.md) · [Arquitectura](docs/ARQUITECTURA.md) · [Plan de 20 h](docs/PLAN-20H.md) · [Guion de demo](docs/DEMO.md) · [Bitácora](docs/BITACORA.md)
+| Link de pago (anticipo) | Panel del comercio | QR de mostrador |
+|---|---|---|
+| ![Link de pago](docs/img/link-pago.png) | ![Panel](docs/img/panel.png) | ![QR](docs/img/qr-mostrador.png) |
+
+> 📄 [Justificación y competencia](docs/JUSTIFICACION.md) · [Idea y pitch](docs/IDEA.md) · [Caso de negocio](docs/CASO-NEGOCIO.md) · [Arquitectura](docs/ARQUITECTURA.md) · [Seguridad](docs/SEGURIDAD.md) · [Plan y entrega](docs/PLAN-20H.md) · [Guion de demo](docs/DEMO.md) · [Bitácora](docs/BITACORA.md)
 
 ---
 
 ## Arranque rápido (modo demo, sin llaves)
 
-Requiere Node.js 22.13 o superior (usa `node:sqlite`, sin dependencias nativas).
+Requiere Node.js 22.13 o superior.
 
 ```bash
 npm install
-npm run seed     # crea "Tacos Don Luis" y te da un link de acceso a su panel (un solo uso, 10 min)
+npm run seed     # crea "Tacos Don Luis" y te da un link de acceso a su panel
 npm start        # http://localhost:3000
 ```
 
-Sin `PEY_API_KEY` la app corre en **modo demo**: genera QR simulados y muestra un botón **"Simular pago"** que dispara el mismo evento que mandaría el webhook de Pey. Así puedes presentar el flujo completo sin mover dinero.
+Sin `PEY_API_KEY` la app corre en **modo demo**: QR simulados y un botón **"Simular pago"** que dispara el mismo evento que mandaría el webhook de Pey. Sirve para presentar sin mover dinero.
 
-| Panel del comercio | Revisar catálogo antes de publicar | QR de mostrador |
+## Cómo se prueba la integración con Pey
+
+Pey **no tiene sandbox** todavía (lo indica su documentación), así que hay tres niveles:
+
+| Nivel | Cómo | Qué valida |
 |---|---|---|
-| ![Panel](docs/img/panel.png) | ![Catálogo](docs/img/revisar-catalogo.png) | ![QR](docs/img/qr-mostrador.png) |
+| 1. Pruebas automáticas | `npm test` (32 pruebas) | Cobros, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
+| 2. Modo demo | `npm start` sin `PEY_API_KEY` | Flujo completo de punta a punta con pagos simulados |
+| 3. Prueba real | `npm run pey:probe` con `PEY_API_KEY` | Llamadas reales a `api.pey.mx` con un QR de **$0.01** (como recomienda Pey) y la CLABE de prueba `012180015826225713`, que se activa al instante |
+
+### Webhooks de Pey: pagos y rechazos
+
+| Evento de Pey | Qué hace CobraYa |
+|---|---|
+| `codi.qr.payment_received` | Registra el pago (una sola vez por `transactionId`) y marca el pedido **PAGADO** o **PARCIAL** |
+| `codi.pn.payment_received` | Igual, para cobros enviados al celular |
+| `payment_link.status_updated` | Se registra (reservado para tarjeta) |
+| Cuenta bancaria actualizada | Activa al comercio para cobrar y le avisa |
+| _Rechazo / cancelación_ | Pey **no documenta** hoy eventos de rechazo. Si un evento trae `reject`, `cancel`, `fail` o `expir`, el cobro pendiente pasa a **FALLIDO** y se avisa al cliente |
+| _Sin respuesta_ | Si el cliente no paga, el cobro **vence** (10 min) y se le avisa. El botón **"Ya pagué"** consulta `GET /transaction/codi/qr/{id}` por si el webhook no llegó |
+
+Todos los webhooks se verifican con **Standard Webhooks** (`webhook-id`, `webhook-timestamp`, `webhook-signature`) y se deduplican.
 
 ## Modo real
 
-1. Copia `.env.example` a `.env`.
-2. **Pey**: crea tu perfil en [portal.pey.mx](https://portal.pey.mx). En *Desarrollador* crea una API key y ponla en `PEY_API_KEY`. En el engrane de la key crea el webhook apuntando a `BASE_URL/webhooks/pey` y pon el secreto en `PEY_WEBHOOK_SECRET`.
-3. **URL pública**: Pey necesita alcanzar tu webhook. En local usa `cloudflared tunnel --url http://localhost:3000` o `ngrok http 3000` y pon esa URL en `BASE_URL`.
-4. **Telegram**: crea el bot con [@BotFather](https://t.me/BotFather) (`/newbot`) y pon el token en `TELEGRAM_BOT_TOKEN`.
-5. **Seguridad**: define `APP_SECRET` (`openssl rand -base64 32`), `NODE_ENV=production` y, detrás de un proxy, `TRUST_PROXY=1`.
-6. **IA (opcional)**: `ANTHROPIC_API_KEY` u `OPENAI_API_KEY` habilitan la lectura de fotos de menú y pedidos más flexibles. Sin llave funciona un parser de reglas en español.
+1. `cp .env.example .env`
+2. **Pey**: en [portal.pey.mx](https://portal.pey.mx) → *Finanzas* agrega una cuenta `codi`; en *Desarrollador* crea la API key (`PEY_API_KEY`); en el engrane de la key crea el webhook a `BASE_URL/webhooks/pey` (`PEY_WEBHOOK_SECRET`).
+3. **URL pública**: `cloudflared tunnel --url http://localhost:3000` (o un droplet con HTTPS) → `BASE_URL`.
+4. **WhatsApp** (canal principal) en [developers.facebook.com](https://developers.facebook.com):
+   - Crea una app de tipo *Business* y agrega el producto **WhatsApp**. El número de prueba de Meta sirve para el hackatón.
+   - Copia el *token de acceso* (`WHATSAPP_TOKEN`), el *Phone number ID* (`WHATSAPP_PHONE_NUMBER_ID`), el *App Secret* de Configuración básica (`WHATSAPP_APP_SECRET`) y el número en formato `5215512345678` (`WHATSAPP_NUMBER`).
+   - En *Webhooks* pon la URL `BASE_URL/webhooks/whatsapp`, inventa un `WHATSAPP_VERIFY_TOKEN` y suscríbete al campo **messages**.
+   - Con el número de prueba, agrega los celulares de tu demo como destinatarios permitidos.
+5. **Seguridad**: `APP_SECRET` (`openssl rand -base64 32`), `NODE_ENV=production` y `TRUST_PROXY=1` detrás de proxy.
+6. **Opcionales**: Telegram (`TELEGRAM_BOT_TOKEN`) como canal extra; IA (`ANTHROPIC_API_KEY` u `OPENAI_API_KEY`) para leer fotos de menú.
 
-> Pey no tiene sandbox: prueba con montos de $1. Su CLABE de prueba `012180015826225713` se activa al instante (esos pagos no se devuelven). Una CLABE real tarda unos 5 días hábiles en activarse con Banxico.
+> **Ventana de 24 h de WhatsApp:** responder a un cliente que escribió en las últimas 24 h es gratis y no requiere plantilla. Para avisar al comercio fuera de esa ventana, configura plantillas aprobadas (`WHATSAPP_TEMPLATE_SALE`, `WHATSAPP_TEMPLATE_OTP`).
 
 ## Cómo se usa
 
-| Quién | Dónde | Qué hace |
-|---|---|---|
-| Comercio | Bot: `/start` → "Tengo un negocio" | Alta guiada: nombre, titular, CLABE, catálogo (texto o foto) |
-| Comercio | Bot: `/cobrar 150 Mesa 3`, `/qr` | Cobro rápido y QR de mostrador (monto abierto) |
-| Comercio | Bot: `/pedidos` y botones | Preparando → Listo → Entregado (el cliente recibe aviso) |
-| Comercio | Bot: `/precio gringa 65`, `/quitar`, `/abrir`, `/cerrar`, `/ventas` | Operación diaria |
-| Comercio | Bot: `/panel` | Link de acceso de un solo uso al panel web |
-| Comercio | Web: `/alta`, `/entrar`, `/panel` | Alta, acceso con código por Telegram, catálogo, ventas, QR imprimible |
-| Cliente | Bot: `t.me/<bot>?start=t_<tienda>` | Pide en lenguaje natural y paga con QR o push CoDi |
-| Cliente | Web: `/t/<tienda>` | Carrito y checkout CoDi |
+**Comercio (por WhatsApp, sin comandos raros):**
 
-## API y rutas
+| Escribe | Qué pasa |
+|---|---|
+| "Quiero vender" | Alta guiada: nombre, titular, CLABE y catálogo (texto o foto); confirma antes de publicar |
+| `pedidos` | Pedidos pagados por entregar, con botón → Preparando → Listo → Entregado |
+| `cobrar 150 Mesa 3` | QR de cobro rápido |
+| `liga 500 Anticipo de reserva` | Link de pago para compartir |
+| `qr` | QR de mostrador (monto abierto) |
+| `precio gringa 65` · `quitar gringa` · `abrir` · `cerrar` · `ventas` | Operación diaria |
+| `panel` | Link de un solo uso al panel web |
+
+**Cliente:** abre el link `wa.me/...` del negocio (o la tienda web), pide en lenguaje natural y paga con QR o con un cobro CoDi a su mismo número de WhatsApp.
+
+## Rutas principales
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/t/:slug` | Tienda pública |
-| POST | `/api/orders` | `{ slug, items:[{productId, qty}], method:"QR"\|"PN", phone? }` → crea pedido y cobro CoDi |
-| GET | `/api/orders/:code` | Estado del pedido (la página de pago lo consulta cada 2.5 s) |
-| POST | `/api/orders/:code/verificar` | Botón "Ya pagué": consulta a Pey por si el webhook no llegó |
-| GET/POST | `/entrar`, `/entrar/codigo`, `/entrar/m/:token` | Acceso al panel con código o link de un solo uso |
-| GET/POST | `/t/:slug/reportar` | Reportar una tienda |
-| GET | `/p/:code` | Página de pago con QR |
-| POST | `/webhooks/pey` | Receptor de webhooks de Pey (Standard Webhooks) |
-| GET/POST | `/alta` | Alta de comercio |
-| GET/POST | `/panel/...` | Panel del comercio (sesión + CSRF) |
-| POST | `/dev/simulate-payment/:code` | Solo en modo demo |
-| GET | `/health` | Salud |
+| POST | `/webhooks/pey` | Webhooks de Pey (Standard Webhooks) |
+| GET/POST | `/webhooks/whatsapp` | Verificación y mensajes de WhatsApp (`X-Hub-Signature-256`) |
+| GET/POST | `/l/:code` | Link de pago público |
+| GET | `/t/:slug` · `/p/:code` | Tienda y página de pago (QR, temporizador, "Ya pagué", comprobante) |
+| POST | `/api/orders` · `/api/orders/:code/verificar` | Crear pedido web · conciliar con Pey |
+| GET/POST | `/alta` · `/entrar` · `/panel/...` | Alta, acceso con código y panel (sesión + CSRF) |
 
 ## Estructura
 
 ```
 src/
-  server.js     arranque (HTTP + bot)
-  app.js        rutas Express
-  bot.js        bot de Telegram (alta, catálogo, pedidos, cobro, entregas, avisos)
-  security.js   headers, límites de uso, sesiones, CSRF, códigos de un solo uso
-  crypto.js     cifrado AES-256-GCM de CLABE y teléfonos
-  admin.js      verificar/reactivar tiendas, reportes, respaldos
-  pey.js        cliente de la API de Pey (con modo demo)
-  orders.js     pedidos, cobros CoDi, pagos parciales/extra, expiración y entregas
-  merchants.js  comercios, cuentas CoDi y productos
-  webhooks.js   verificación de firma e idempotencia
-  ai.js         catálogo y pedidos con LLM + parser de reglas
-  views.js      HTML renderizado en servidor
-  db.js         SQLite (node:sqlite)
-test/           pruebas (node --test): flujo de pago, webhooks, parsers y conversación del bot
-docs/           idea, arquitectura, plan, demo y bitácora
+  engine.js          motor de conversación (independiente del canal)
+  channels/
+    whatsapp.js      WhatsApp Cloud API: webhook firmado, botones, imágenes, plantillas
+    telegram.js      Telegram (opcional)
+  pey.js             cliente de Pey (con modo demo) · probe.js prueba real
+  orders.js          cobros, pagos parciales/extra, rechazos, expiración, entregas
+  paymentLinks.js    links de pago reutilizables
+  webhooks.js        verificación Standard Webhooks e idempotencia
+  merchants.js       comercios, cuentas CoDi, catálogo, antifraude
+  security.js        headers, límites, sesiones, CSRF, códigos de un solo uso
+  crypto.js          AES-256-GCM para CLABE y teléfonos
+  ai.js              catálogo y pedidos con LLM o reglas en español
+  app.js · views.js  rutas y HTML (CSP estricta, JS en /public)
+test/                32 pruebas (node --test)
+docs/                justificación, arquitectura, seguridad, negocio, demo, bitácora
 ```
 
-## Pruebas
-
-```bash
-npm test
-```
-
-21 pruebas: pagos completos, parciales, dobles y de mostrador; expiración; idempotencia; firma de webhooks; límites antifraude; suspensión por reportes; cifrado; códigos de acceso; CSRF y headers de seguridad por HTTP; y una conversación completa del bot (comercio y comprador) sin red.
-
-## Administración
+## Administración y despliegue
 
 ```bash
 npm run admin -- verificar <tienda>   # quita límites de tienda nueva
-npm run admin -- reportes             # tiendas reportadas
-npm run admin -- reactivar <tienda>   # quita suspensión
-npm run admin -- respaldo             # respaldo de la BD
+npm run admin -- reportes | reactivar <tienda> | respaldo
 ```
 
-## Despliegue rápido (droplet)
-
-```bash
-git clone <este repo> && cd cobraya && npm ci --omit=dev
-cp .env.example .env   # llena llaves, APP_SECRET, NODE_ENV=production y BASE_URL con tu dominio HTTPS
-npx pm2 start src/server.js --name cobraya --node-args="--no-warnings"
-```
-
-O con Docker: `docker build -t cobraya . && docker run -p 3000:3000 --env-file .env -v $PWD/data:/app/data cobraya`
+Droplet: `npm ci --omit=dev && npx pm2 start src/server.js --name cobraya --node-args="--no-warnings"`, o con Docker: `docker build -t cobraya . && docker run -p 3000:3000 --env-file .env -v $PWD/data:/app/data cobraya`
 
 ---
 

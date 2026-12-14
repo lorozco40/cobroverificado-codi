@@ -11,12 +11,13 @@ import { hmac } from './crypto.js';
 import { bus } from './events.js';
 import * as S from './security.js';
 import * as V from './views.js';
+import * as L from './paymentLinks.js';
+import { getDb } from './db.js';
+import { storeUrl, storeChatLinks, linkChatUrls, onboardingLinks } from './links.js';
+import { handle as handleChat, hasChannel } from './engine.js';
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
-export const storeUrl = (m) => `${config.baseUrl}/t/${m.slug}`;
-export const botStoreUrl = (m) => (config.telegram.botUsername ? `https://t.me/${config.telegram.botUsername}?start=t_${m.slug}` : '');
-export const magicLinkUrl = (token) => `${config.baseUrl}/entrar/m/${token}`;
 
 function errMessage(e) {
   if (e instanceof M.ValidationError) return e.message;
@@ -28,7 +29,8 @@ function errMessage(e) {
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
-export function createApp() {
+/** whatsapp: adaptador de WhatsApp Cloud API (opcional). */
+export function createApp({ whatsapp } = {}) {
   const app = express();
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -49,12 +51,31 @@ export function createApp() {
     }
   });
 
+  // ---------- WhatsApp Cloud API ----------
+  app.get('/webhooks/whatsapp', (req, res) => {
+    const challenge = whatsapp?.verifySubscription(req.query);
+    return challenge != null ? res.type('text/plain').send(challenge) : res.sendStatus(403);
+  });
+  app.post('/webhooks/whatsapp', S.rateLimit('wa-webhook', 1200, MIN), express.raw({ type: '*/*', limit: '512kb' }), (req, res) => {
+    if (!whatsapp) return res.sendStatus(404);
+    if (!whatsapp.verifySignature(req.body, req.get('x-hub-signature-256'))) return res.sendStatus(401);
+    let body;
+    try { body = JSON.parse(req.body.toString('utf8')); } catch { return res.sendStatus(400); }
+    res.sendStatus(200); // Meta reintenta si no respondemos rápido; procesamos después.
+    const db = getDb();
+    for (const evt of whatsapp.parseWebhook(body)) {
+      // Meta puede entregar el mismo mensaje más de una vez: deduplicamos por id.
+      const r = db.prepare('INSERT OR IGNORE INTO webhook_events (webhook_id, type, payload) VALUES (?, ?, ?)').run(evt.id, `wa.${evt.type}`, '{}');
+      if (r.changes) handleChat(evt).catch((e) => console.error('[wa]', e));
+    }
+  });
+
   app.use(express.json({ limit: '50kb' }));
   app.use(express.urlencoded({ extended: false, limit: '50kb' }));
 
   app.get('/favicon.ico', (_req, res) => res.status(204).end());
   app.get('/health', (_req, res) => res.json({ ok: true, mock: isMock() }));
-  app.get('/', (_req, res) => res.send(V.homePage()));
+  app.get('/', (_req, res) => res.send(V.homePage(onboardingLinks())));
   app.get('/privacidad', (_req, res) => res.send(V.privacyPage()));
 
   // ---------- Alta de comercio ----------
@@ -81,13 +102,14 @@ export function createApp() {
     const m = M.getMerchantBySlug(slug);
     if (!m) return res.status(404).send(V.loginPage({ slug, error: 'No encontramos esa tienda.' }));
     const code = S.createLoginCode(m.id, 'OTP');
-    if (m.telegram_chat_id && config.telegram.token) {
+    if (m.chat_id && hasChannel(m.chat_id)) {
       bus.emit('login.otp', { merchant: m, code });
-      return res.send(V.loginPage({ step: 'code', slug, notice: 'Te enviamos un código a tu Telegram. Vence en 10 minutos.' }));
+      const canal = m.chat_id.startsWith('wa:') ? 'WhatsApp' : 'Telegram';
+      return res.send(V.loginPage({ step: 'code', slug, notice: `Te enviamos un código a tu ${canal}. Vence en 10 minutos. Si no llega, escribe "panel" al bot y te mando un link de acceso.` }));
     }
-    // Solo en modo demo sin bot se muestra el código en pantalla. En modo real nunca.
-    if (isMock() && !config.telegram.token) return res.send(V.loginPage({ step: 'code', slug, demoCode: code }));
-    return res.status(400).send(V.loginPage({ slug, error: 'Esta tienda no tiene Telegram vinculado. Escríbele al bot desde el chat con el que la registraste.' }));
+    // Solo en modo demo sin canales de chat se muestra el código en pantalla. En modo real nunca.
+    if (isMock() && !whatsapp && !config.telegram.token) return res.send(V.loginPage({ step: 'code', slug, demoCode: code }));
+    return res.status(400).send(V.loginPage({ slug, error: 'Esta tienda no tiene un chat vinculado. Escríbele al bot desde el número con el que la registraste.' }));
   });
   app.post('/entrar/codigo', S.rateLimit('otp', 10, 10 * MIN), (req, res) => {
     const slug = String(req.body.slug || '');
@@ -108,7 +130,7 @@ export function createApp() {
   app.get('/t/:slug', (req, res) => {
     const m = M.getMerchantBySlug(req.params.slug);
     if (!m) return res.status(404).send(V.messagePage('No encontrada', 'Esta tienda no existe.'));
-    res.send(V.storePage(m, M.listProducts(m.id), { blocked: M.cannotSell(m) }));
+    res.send(V.storePage(m, M.listProducts(m.id), { blocked: M.cannotSell(m), chat: storeChatLinks(m) }));
   });
 
   app.get('/t/:slug/reportar', (req, res) => {
@@ -123,6 +145,25 @@ export function createApp() {
     const r = M.reportMerchant(m.id, hmac(`ip:${req.ip}`), req.body.reason);
     bus.emit('merchant.reported', { merchant: m, ...r });
     res.send(V.reportPage(m, { done: true }));
+  });
+
+  // ---------- Links de pago (un solo cobro, reutilizable) ----------
+  app.get('/l/:code', (req, res) => {
+    const link = L.getLinkByCode(req.params.code);
+    if (!link || !link.active) return res.status(404).send(V.messagePage('Link no disponible', 'Este link de pago ya no está activo.'));
+    const m = M.getMerchantById(link.merchant_id);
+    res.send(V.paymentLinkPage(link, m, { blocked: M.cannotSell(m) }));
+  });
+  app.post('/l/:code', S.rateLimit('link-pay', 10, MIN), async (req, res) => {
+    const link = L.getLinkByCode(req.params.code);
+    if (!link) return res.status(404).send(V.messagePage('Link no disponible', 'Este link de pago ya no está activo.'));
+    const m = M.getMerchantById(link.merchant_id);
+    try {
+      const { order } = await L.payLink(req.params.code, { method: req.body.method, phone: req.body.phone, payerName: req.body.payerName, customerId: req.ip });
+      res.redirect(303, `/p/${order.code}`);
+    } catch (e) {
+      res.status(400).send(V.paymentLinkPage(link, m, { error: errMessage(e), values: req.body }));
+    }
   });
 
   app.post('/api/orders', S.rateLimit('orders', 10, MIN), async (req, res) => {
@@ -165,17 +206,23 @@ export function createApp() {
   const back = (res, msg) => res.redirect(303, `/panel${msg ? `?ok=${encodeURIComponent(msg)}` : ''}`);
   const renderPanel = (req, flash) => V.panelPage(req.merchant, {
     products: M.listProducts(req.merchant.id), orders: O.listOrders(req.merchant.id), payments: O.listPayments(req.merchant.id),
-    summary: M.salesSummary(req.merchant.id), storeUrl: storeUrl(req.merchant), botUrl: botStoreUrl(req.merchant),
-    linkUrl: config.telegram.botUsername ? '/panel/vincular-telegram' : '', flash, csrf: req.csrf,
+    summary: M.salesSummary(req.merchant.id), storeUrl: storeUrl(req.merchant), chat: storeChatLinks(req.merchant),
+    canLink: { wa: !!config.whatsapp.number, tg: !!config.telegram.botUsername }, links: L.listLinks(req.merchant.id), flash, csrf: req.csrf,
   });
 
   app.get('/panel', auth, (req, res) => res.send(renderPanel(req, req.query.ok)));
 
-  app.get('/panel/vincular-telegram', auth, (req, res) => {
-    if (!config.telegram.botUsername) return back(res, 'No hay bot de Telegram configurado');
-    const token = S.createLoginCode(req.merchant.id, 'LINK_TELEGRAM');
-    res.redirect(303, `https://t.me/${config.telegram.botUsername}?start=v_${token}`);
+  // Vincula el chat (WhatsApp o Telegram) del comercio con un token de un solo uso.
+  app.get('/panel/vincular/:canal', auth, (req, res) => {
+    const url = linkChatUrls(S.createLoginCode(req.merchant.id, 'LINK_TELEGRAM'))[req.params.canal === 'tg' ? 'tg' : 'wa'];
+    if (!url) return back(res, 'Ese canal no está configurado');
+    res.redirect(303, url);
   });
+
+  app.post('/panel/links', auth, (req, res) => {
+    try { L.createLink(req.merchant.id, { title: req.body.title, amount: req.body.amount }); back(res, 'Link de pago creado: compártelo por WhatsApp o redes'); } catch (e) { back(res, errMessage(e)); }
+  });
+  app.post('/panel/links/:id/borrar', auth, (req, res) => { L.deactivateLink(req.merchant.id, Number(req.params.id)); back(res, 'Link desactivado'); });
 
   app.post('/panel/productos/revisar', auth, async (req, res) => {
     const raw = String(req.body.catalog || '').slice(0, 4000);

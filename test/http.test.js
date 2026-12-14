@@ -92,3 +92,38 @@ test('webhook sin firma se rechaza en modo real', async () => {
     config.pey.apiKey = '';
   }
 });
+
+test('link de pago por HTTP: página pública y cobro con nombre del pagador', async () => {
+  const L = await import('../src/paymentLinks.js');
+  (await import('../src/orders.js')).expireOrders(new Date(Date.now() + 3_600_000)); // limpia pendientes de pruebas anteriores
+  const m = await M.createMerchant({ name: 'Salon Fiestas', ownerName: 'Eva', clabe: config.pey.testClabe });
+  const link = L.createLink(m.id, { title: 'Anticipo boda', amount: 1500 });
+  const page = await fetch(base + `/l/${link.code}`);
+  assert.match(await page.text(), /Anticipo boda/);
+  const r = await post(`/l/${link.code}`, { payerName: 'Ana López', method: 'QR' });
+  assert.equal(r.status, 303);
+  const code = r.headers.get('location').split('/p/')[1];
+  const o = await (await fetch(base + `/api/orders/${code}`)).json();
+  assert.equal(o.total, 1500);
+  assert.equal(o.concept, 'Anticipo boda - Ana López');
+});
+
+test('webhook de WhatsApp: verificación, firma y deduplicación', async () => {
+  const crypto = await import('node:crypto');
+  const { createWhatsApp } = await import('../src/channels/whatsapp.js');
+  const wa = createWhatsApp({ token: 'T', phoneNumberId: 'PNID', appSecret: 'sec', verifyToken: 'vt', fetchImpl: async () => new Response('{}') });
+  const srv = createApp({ whatsapp: wa }).listen(0);
+  await new Promise((r) => srv.once('listening', r));
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    assert.equal(await (await fetch(`${b}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=vt&hub.challenge=42`)).text(), '42');
+    assert.equal((await fetch(`${b}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=no&hub.challenge=42`)).status, 403);
+    const body = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: 'PNID' }, messages: [{ id: 'dup1', from: '5215500000001', type: 'text', text: { body: 'hola' } }] } }] }] });
+    const sig = 'sha256=' + crypto.createHmac('sha256', 'sec').update(body).digest('hex');
+    assert.equal((await fetch(`${b}/webhooks/whatsapp`, { method: 'POST', body, headers: { 'x-hub-signature-256': 'sha256=00' } })).status, 401);
+    assert.equal((await fetch(`${b}/webhooks/whatsapp`, { method: 'POST', body, headers: { 'x-hub-signature-256': sig } })).status, 200);
+    await fetch(`${b}/webhooks/whatsapp`, { method: 'POST', body, headers: { 'x-hub-signature-256': sig } });
+    const { getDb } = await import('../src/db.js');
+    assert.equal(getDb().prepare("SELECT COUNT(*) n FROM webhook_events WHERE webhook_id = 'wa:dup1'").get().n, 1);
+  } finally { srv.close(); }
+});

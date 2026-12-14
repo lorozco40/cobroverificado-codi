@@ -1,4 +1,17 @@
-# Plan de 20 horas
+# Plan y entrega
+
+**Fecha límite:** 15 de diciembre de 2026, 23:59 (hora de CDMX), en [pey.build](https://pey.build): registrar el proyecto, vincular al equipo y entregarlo terminado. Ganadores: 19 de diciembre.
+
+## Checklist de entrega en pey.build
+
+- [ ] Registrar el proyecto en pey.build con nombre, descripción corta (usar la línea de `docs/IDEA.md`) y link al repositorio
+- [ ] Vincular a los integrantes del equipo
+- [ ] URL pública desplegada (droplet con HTTPS) y número de WhatsApp de demo
+- [ ] Video de 2–3 minutos siguiendo `docs/DEMO.md` (respaldo por si falla la red)
+- [ ] Evidencia de un pago real con Pey (`npm run pey:probe` o pedido de $1) y captura de "Webhook Logs" del portal
+- [ ] README y `docs/JUSTIFICACION.md` al día
+
+## Bloques de trabajo
 
 Estado al subir el repo: ✅ hecho · 🔜 siguiente · 💡 si sobra tiempo
 
@@ -11,10 +24,11 @@ Estado al subir el repo: ✅ hecho · 🔜 siguiente · 💡 si sobra tiempo
 | 5. Bot | 8–12 | Alta por chat, catálogo con IA, pedidos en lenguaje natural, cobro, avisos | ✅ |
 | 6. Pruebas | 12–13 | 9 pruebas: flujo de pago, firma, parsers, conversación del bot | ✅ |
 | 7. Documentación | 13–14 | README, idea, arquitectura, demo, bitácora | ✅ |
+| 7c. WhatsApp y links de pago | 16–17 | Motor multicanal, WhatsApp Cloud API, links de pago, rechazos, `pey:probe`, justificación y competencia, 32 pruebas | ✅ |
 | 7b. Robustecer | 14–16 | Pagos parciales/extra, expiración, QR de mostrador, login con código, CSRF, CSP, límites, cifrado, antifraude, estados de entrega, confirmar catálogo, 21 pruebas, docs de seguridad y negocio | ✅ |
-| 8. Conexión real | 16–17 | API key de Pey, webhook con túnel, bot en Telegram, pago real de $1 | 🔜 |
-| 9. Despliegue | 17–18 | Droplet con HTTPS (o Railway/Render), dominio, pm2 | 🔜 |
-| 10. Piloto y demo | 18–20 | 1–3 comercios reales (ver CASO-NEGOCIO.md), ensayo del guion, video de respaldo | 🔜 |
+| 8. Conexión real (Pey + WhatsApp) | 17–18 | API key de Pey, webhooks con túnel, número de WhatsApp, pago real de $1 | 🔜 |
+| 9. Despliegue | 18–19 | Droplet con HTTPS (o Railway/Render), dominio, pm2 | 🔜 |
+| 10. Piloto, video y registro en pey.build | 19–20 | 1–3 comercios reales (ver CASO-NEGOCIO.md), ensayo del guion, video de respaldo | 🔜 |
 | 11. Extras | — | Ver lista de abajo | 💡 |
 
 ## Checklist del bloque 8 (conexión real)
@@ -24,8 +38,10 @@ Estado al subir el repo: ✅ hecho · 🔜 siguiente · 💡 si sobra tiempo
 - [ ] Levantar túnel (`cloudflared tunnel --url http://localhost:3000`) → `BASE_URL`
 - [ ] Crear webhook en el portal apuntando a `BASE_URL/webhooks/pey` → `PEY_WEBHOOK_SECRET`
 - [ ] Generar `APP_SECRET` y respaldarlo (sin él no se pueden leer las CLABE cifradas)
-- [ ] Crear bot con @BotFather → `TELEGRAM_BOT_TOKEN`
-- [ ] Alta por el bot con la CLABE de prueba `012180015826225713`
+- [ ] App de Meta con WhatsApp: token, Phone number ID, App Secret, número; webhook a `BASE_URL/webhooks/whatsapp` suscrito a `messages`
+- [ ] Agregar los celulares de la demo como destinatarios del número de prueba
+- [ ] `npm run pey:probe -- --registrar` y pagar el QR de $0.01
+- [ ] Alta por WhatsApp con la CLABE de prueba `012180015826225713`
 - [ ] Pedido real de $1 y confirmar en el portal ("Webhook Logs") que el evento llegó con `200`
 - [ ] Revisar que el payload real coincida con los supuestos de `docs/ARQUITECTURA.md` y ajustar si hace falta
 

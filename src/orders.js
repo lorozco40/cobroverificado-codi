@@ -37,7 +37,7 @@ function conceptFor(merchant, lines, fallback) {
 const db = () => getDb();
 
 // ---------- Límites antiabuso ----------
-function enforceLimits(merchant, total, { customerKey, phoneKey }) {
+function enforceLimits(merchant, total, { customerKey, phoneKey, byIpOnly }) {
   const L = config.limits;
   if (!merchant.verified) {
     if (total > L.unverifiedMaxOrder) throw new ValidationError(`Por seguridad, las tiendas nuevas pueden cobrar hasta ${L.unverifiedMaxOrder} pesos por pedido.`);
@@ -46,7 +46,8 @@ function enforceLimits(merchant, total, { customerKey, phoneKey }) {
   }
   if (customerKey) {
     const { n } = db().prepare("SELECT COUNT(*) n FROM orders WHERE customer_key = ? AND status = 'PENDING' AND expires_at > ?").get(customerKey, new Date().toISOString());
-    if (n >= L.maxPendingPerCustomer) throw new ValidationError('Tienes varios cobros pendientes. Págalos o espera a que venzan antes de pedir otro.');
+    // Por IP el tope es más alto: en un evento o una oficina muchos compradores comparten la misma red.
+    if (n >= L.maxPendingPerCustomer * (byIpOnly ? 5 : 1)) throw new ValidationError('Tienes varios cobros pendientes. Págalos o espera a que venzan antes de pedir otro.');
   }
   if (phoneKey) {
     // Evita usar CobraYa para mandar cobros push en masa al celular de alguien.
@@ -89,7 +90,7 @@ export async function createOrder({ merchantId, items, amount, concept, method =
     phoneKey = hmac(`phone:${phone}`);
   }
   const customerKey = phoneKey || (customerChatId ? hmac(`chat:${customerChatId}`) : customerId ? hmac(`id:${customerId}`) : null);
-  enforceLimits(merchant, total, { customerKey, phoneKey });
+  enforceLimits(merchant, total, { customerKey, phoneKey, byIpOnly: !phoneKey && !customerChatId && !!customerId });
 
   const code = randomToken(9);
   const finalConcept = conceptFor(merchant, lines, concept);
@@ -253,6 +254,16 @@ export async function reconcileWithPey(order) {
     if (r.ok && !r.duplicate) applied++;
   }
   return { checked: true, applied, order: getOrderById(order.id) };
+}
+
+/** Rechazo o cancelación reportada por Pey: solo afecta cobros que aún no se pagan. */
+export function markFailed(order, reason) {
+  const current = getOrderById(order.id);
+  if (!['PENDING', 'EXPIRED'].includes(current.status) || current.kind === 'STATIC') return { ok: true, ignored: true, status: current.status };
+  db().prepare("UPDATE orders SET status = 'FAILED' WHERE id = ?").run(current.id);
+  const updated = getOrderById(current.id);
+  bus.emit('order.failed', { order: updated, merchant: getMerchantById(current.merchant_id), reason: /reject|declin/i.test(reason) ? 'rechazado en tu app bancaria' : '' });
+  return { ok: true, orderCode: current.code, status: 'FAILED' };
 }
 
 // ---------- Estado de entrega ----------

@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { Webhook } from 'standardwebhooks';
 import { config, isMock } from './config.js';
 import { getDb } from './db.js';
-import { findOrderForPayment, applyPayment } from './orders.js';
+import { findOrderForPayment, applyPayment, markFailed } from './orders.js';
 import { setCodiStatusByAccount } from './merchants.js';
 import { round2 } from './utils.js';
 
@@ -45,6 +45,13 @@ export function handleEvent(webhookId, evt) {
       break;
     }
     default: {
+      // Pey hoy solo documenta eventos de pago recibido. Si en el futuro manda rechazos, cancelaciones o vencimientos
+      // (p. ej. el cliente rechaza el cobro push en su app), los aplicamos de forma defensiva al pedido correspondiente.
+      if (/reject|declin|fail|cancel|expir/i.test(String(evt.type || ''))) {
+        const order = findOrderForPayment(evt);
+        result = order ? markFailed(order, evt.type) : { ok: false, reason: 'order_not_found' };
+        break;
+      }
       // Cuenta bancaria actualizada: el comercio ya puede cobrar con CoDi.
       // Supuesto: el payload trae bankAccountId y codiStatus (confirmar con Pey).
       if (evt.bankAccountId && evt.codiStatus) {

@@ -50,6 +50,24 @@
 
 **Pendiente**: conexión real con Pey, piloto y los puntos de "Lo que falta para producción" en `SEGURIDAD.md`.
 
+## 2026-12-14 · WhatsApp, links de pago y alineación con la premisa
+
+**Contexto.** En México casi no se usa Telegram para vender: el canal real es WhatsApp. La premisa del hackatón: "arranca con un solo cobro, algo que hoy se paga por transferencia y alguien confirma a mano". Entrega: 15 de diciembre 23:59 en pey.build.
+
+**Decisiones**
+
+1. **Motor de conversación independiente del canal** (`engine.js`) con adaptadores para WhatsApp Cloud API (principal) y Telegram (opcional). Comandos en palabras simples, sin "/".
+2. **WhatsApp**: webhook con firma `X-Hub-Signature-256`, deduplicación por id, botones de máximo 3 y 20 caracteres, QR subido como media, cobro push al mismo número del cliente y plantillas opcionales para la ventana de 24 h.
+3. **Links de pago reutilizables**: el caso "un solo cobro" (anticipos, reservas, boletos), con el nombre de quien pagó.
+4. **Rechazos**: Pey solo documenta eventos de pago recibido. Manejamos de forma defensiva cualquier evento de rechazo, cancelación o vencimiento, y el resto por expiración y el botón "Ya pagué".
+5. **Prueba real** con `npm run pey:probe` (QR de $0.01 y CLABE de prueba), porque Pey no tiene sandbox.
+6. **Justificación y competencia** documentadas con datos en `JUSTIFICACION.md`.
+7. **Fuera de alcance para la entrega**: API v1 para desarrolladores y webhooks salientes (roadmap). Bounties de Shopify y WordPress descartados porque exigen AWS CDK, Lambda en Python y DynamoDB.
+
+**Hecho**: 32 pruebas pasando.
+
+**Pendiente**: conectar Pey y WhatsApp reales, desplegar, grabar video y registrar en pey.build.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._

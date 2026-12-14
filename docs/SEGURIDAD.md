@@ -21,7 +21,7 @@ Modelo de amenazas y controles de CobraYa. Principio guía: **no custodiamos din
 | 4 | Doble pago del mismo QR (CoDi lo permite mientras no vence) | Vigencia corta (10 min por defecto), expiración automática y alerta de "pago extra" al comercio para que lo devuelva | `orders.js`, `server.js` |
 | 5 | Manipulación de precios desde el navegador o el chat ("ponme precio 0") | El cliente solo manda `productId` y cantidad; precio y total salen de la BD. La IA solo puede elegir productos que existen en el catálogo | `orders.priceItems`, `ai.parseOrder` |
 | 6 | Inyección de instrucciones a la IA (prompt injection) | La IA nunca decide montos ni ejecuta acciones: su salida se valida contra el catálogo. El comercio confirma el catálogo antes de publicarlo | `ai.js`, `bot.js` |
-| 7 | Robo de acceso al panel | Sin tokens permanentes en URLs. Acceso con código de 6 dígitos por Telegram (10 min, máx. 5 intentos) o link mágico de un solo uso. Sesión con cookie `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS. Se guarda solo el HMAC del id de sesión | `security.js` |
+| 7 | Robo de acceso al panel | Sin tokens permanentes en URLs. Acceso con código de 6 dígitos por WhatsApp (10 min, máx. 5 intentos) o link mágico de un solo uso. Sesión con cookie `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS. Se guarda solo el HMAC del id de sesión | `security.js` |
 | 8 | CSRF en el panel | Token por sesión en cada formulario, comparado en tiempo constante | `security.requireSession` |
 | 9 | XSS | Todo dato de usuario se escapa al renderizar; CSP estricta (`script-src 'self'`, sin scripts en línea), `frame-ancestors 'none'`, `base-uri 'none'` | `views.js`, `security.securityHeaders` |
 | 10 | Spam de cobros push al celular de un tercero | Máx. 3 cobros por celular cada 15 min, máx. 3 cobros pendientes por cliente, límites por IP y por chat | `orders.enforceLimits`, `security.rateLimit` |
@@ -31,9 +31,11 @@ Modelo de amenazas y controles de CobraYa. Principio guía: **no custodiamos din
 | 14 | Datos sensibles visibles en el chat | El bot borra el mensaje donde el comercio escribió su CLABE y donde el cliente escribió su celular | `bot.js` |
 | 15 | Configuración insegura en producción | El servidor no arranca sin `APP_SECRET` con `NODE_ENV=production`; advierte si falta el secreto del webhook | `server.js` |
 | 16 | Pérdida de datos | Respaldo en caliente consistente: `npm run admin -- respaldo` | `admin.js` |
+| 18 | Mensajes falsos al webhook de WhatsApp | Firma `X-Hub-Signature-256` (HMAC-SHA256 con el App Secret, comparación en tiempo constante); se ignoran mensajes de otros números de la cuenta; deduplicación por id de mensaje | `channels/whatsapp.js`, `app.js` |
+| 19 | Cobro falso en un link de pago (manipular el monto) | El monto sale del link guardado, no del formulario; el nombre del pagador se limpia y se recorta | `paymentLinks.js` |
 | 17 | Fuga por encabezados | `Referrer-Policy: no-referrer`, sin `X-Powered-By`, HSTS en HTTPS, `nosniff`, `X-Frame-Options: DENY` | `security.js` |
 
-Todas estas reglas tienen pruebas automatizadas en `test/` (21 pruebas).
+Todas estas reglas tienen pruebas automatizadas en `test/` (32 pruebas).
 
 ## Lo que falta para producción
 

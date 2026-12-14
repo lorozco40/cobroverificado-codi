@@ -192,3 +192,33 @@ test('verifica firma Standard Webhooks y rechaza firmas falsas', () => {
     config.pey.webhookSecret = '';
   }
 });
+
+// ---------- Links de pago y rechazos ----------
+test('link de pago: cada visitante genera su propio cobro y se confirma solo', async () => {
+  const L = await import('../src/paymentLinks.js');
+  const m = await newMerchant();
+  const link = L.createLink(m.id, { title: 'Anticipo de reserva', amount: 500 });
+  const a = (await L.payLink(link.code, { payerName: 'Ana' })).order;
+  const b = (await L.payLink(link.code, { payerName: 'Beto' })).order;
+  assert.notEqual(a.code, b.code);
+  assert.equal(a.concept, 'Anticipo de reserva - Ana');
+  W.handleEvent('l1', payEvt(a, 500, 'tl1'));
+  const [row] = L.listLinks(m.id);
+  assert.equal(row.paid_count, 1);
+  assert.equal(row.collected, 500);
+  L.deactivateLink(m.id, link.id);
+  await assert.rejects(() => L.payLink(link.code), /ya no está disponible/);
+});
+
+test('un evento de rechazo marca el cobro como fallido, pero no afecta uno ya pagado', async () => {
+  const m = await newMerchant();
+  const o = await O.createOrder({ merchantId: m.id, amount: 80, method: 'PN', phone: '5512345678' });
+  let failed = 0;
+  bus.on('order.failed', () => failed++);
+  assert.equal(W.handleEvent('r1', { type: 'codi.pn.payment_rejected', metadata: { externalMetadata: { orderCode: o.code } } }).status, 'FAILED');
+  assert.equal(failed, 1);
+  const p = await O.createOrder({ merchantId: m.id, amount: 80 });
+  W.handleEvent('r2', payEvt(p, 80, 'tp'));
+  assert.equal(W.handleEvent('r3', { type: 'codi.qr.payment_rejected', codiQrId: p.pey_id }).ignored, true);
+  assert.equal(O.getOrderByCode(p.code).status, 'PAID');
+});
