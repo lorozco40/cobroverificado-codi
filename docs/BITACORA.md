@@ -98,6 +98,33 @@
 
 **Hecho**: 38 pruebas.
 
+## 2026-12-14 · Eje del proyecto: adiós al depósito fantasma
+
+**Por qué.** Los datos muestran que la transferencia domina donde la venta se cierra por chat o redes (54 % de compradores por redes en México prefiere transferencia) y casi no se usa en el mostrador (4.4 % en compras de hasta $500) ni en grandes tiendas (3 % en el Buen Fin). En ese canal opera el fraude del "depósito fantasma" con comprobantes falsos, documentado por la Policía Cibernética de la CDMX. Descartamos comedor, cafeterías, tienda departamental y casetas porque ahí casi no se paga por transferencia.
+
+**Decisiones**
+
+1. **Primer alcance manual**: el vendedor genera el cobro y lo comparte por WhatsApp (link `wa.me`), por Facebook o Messenger (Web Share API, o el diálogo de Facebook en escritorio) o con QR en persona. El bot de WhatsApp queda como fase 2.
+2. **Pantalla del vendedor**: "⏳ Esperando pago: no entregues con una captura" → "✅ Pago verificado" con vibración y sonido, solo cuando llega el webhook.
+3. **El comprador en celular no puede escanear su propia pantalla**: botón "Recibir cobro" que manda el mismo cobro con `POST /codi/pn` a su número, más la opción de descargar el QR.
+4. Boletos, anticipos y tienda quedan como "el mismo principio en otras puertas".
+
+**Hecho**: 39 pruebas; README, justificación, `/demo` y video reenfocados.
+
+## 2026-12-14 · Protección al comprador
+
+**Por qué.** El eje antifraude protege al vendedor; al comprador, una vez que paga, no le quedaba recurso. CoDi no tiene contracargos y custodiar el dinero en garantía exigiría una figura regulada.
+
+**Decisiones**
+
+1. **Código de entrega** de 4 dígitos generado al confirmarse el pago y visible solo para el primer dispositivo que abrió el cobro (cookie HttpOnly). El vendedor con sesión no lo reclama; si otro dispositivo ya lo reclamó, se avisa al comprador antes de pagar.
+2. El vendedor captura el código al entregar (máx. 5 intentos); el comprador también puede confirmar "ya recibí".
+3. **Reclamo** del comprador ligado al pago, con 15 días de plazo; cuenta como reporte y suspende tiendas nuevas al llegar a 3.
+4. **Reputación visible antes de pagar** (ventas verificadas, entregas confirmadas, reclamos abiertos) y comprobante con evidencia para Profeco.
+5. La custodia en garantía (escrow) con un socio regulado queda en el roadmap.
+
+**Hecho**: 44 pruebas.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._

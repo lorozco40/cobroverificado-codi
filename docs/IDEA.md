@@ -2,9 +2,9 @@
 
 ## Una línea
 
-**"La entrada a tu evento se habilita sola cuando llega el pago: cobro CoDi con Pey, boleto con QR y validación única en la puerta."**
+**"Adiós al depósito fantasma: entrega solo cuando tu pantalla se pone verde."** Cobro CoDi con la API de Pey, compartido por WhatsApp o Facebook, y confirmación por webhook. Ninguna captura de transferencia sirve.
 
-Caso secundario, con el mismo motor: pedidos y anticipos que se marcan como pagados solos.
+El mismo principio aplicado a otras "puertas": boletos de evento, anticipos y checkout.
 
 ## El problema
 

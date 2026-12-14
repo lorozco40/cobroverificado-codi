@@ -185,3 +185,55 @@ test('evento por HTTP: compra → pago → boleto en la página de pago → puer
   assert.equal((await fetch(base + '/api/puerta/falso/checkin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
   assert.match(await (await fetch(base + `/puerta/${ev.door_token}`)).text(), /Activar cámara/);
 });
+
+test('modo vendedor: genera cobro, comparte por WhatsApp, comprador pide push y la pantalla se pone verde', async () => {
+  (await import('../src/orders.js')).expireOrders(new Date(Date.now() + 3_600_000));
+  const m = await M.createMerchant({ name: 'Vendedor Marketplace', ownerName: 'Rosa', clabe: config.pey.testClabe });
+  const S = await import('../src/security.js');
+  // sesión del vendedor
+  const fakeRes = { headers: {}, setHeader(k, v) { this.headers[k] = v; } };
+  const { csrf } = S.createSession(fakeRes, m.id);
+  const cookie = fakeRes.headers['Set-Cookie'].split(';')[0];
+  assert.match(await (await fetch(base + '/panel/vender', { headers: { cookie } })).text(), /Nuevo cobro/);
+  const r = await post('/panel/cobro', { _csrf: csrf, amount: '3000', concept: 'Refrigerador', customer: 'Juan' }, { cookie });
+  assert.equal(r.status, 303);
+  const code = r.headers.get('location').split('/panel/cobro/')[1];
+  const seller = await (await fetch(base + `/panel/cobro/${code}`, { headers: { cookie } })).text();
+  assert.match(seller, /ESPERANDO PAGO/);
+  assert.match(seller, /wa\.me\/\?text=/);
+  // otro comercio no puede ver el cobro
+  const other = await M.createMerchant({ name: 'Otro Vendedor', ownerName: 'X', clabe: config.pey.testClabe });
+  const r2 = { headers: {}, setHeader(k, v) { this.headers[k] = v; } };
+  S.createSession(r2, other.id);
+  assert.equal((await fetch(base + `/panel/cobro/${code}`, { headers: { cookie: r2.headers['Set-Cookie'].split(';')[0] }, redirect: 'manual' })).status, 303);
+  // comprador en celular: pide el cobro a su app bancaria y descarga el QR
+  const push = await fetch(base + `/api/orders/${code}/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '5511112222' }) });
+  assert.deepEqual(await push.json(), { ok: true, last4: '2222' });
+  assert.equal((await fetch(base + `/p/${code}/qr.png`)).headers.get('content-type'), 'image/png');
+  // pago confirmado → verde
+  await fetch(base + `/dev/simulate-payment/${code}`, { method: 'POST' });
+  assert.match(await (await fetch(base + `/panel/cobro/${code}`, { headers: { cookie } })).text(), /PAGO VERIFICADO/);
+  assert.equal((await fetch(base + `/api/orders/${code}/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone: '5511112222' }) })).status, 400);
+});
+
+test('comprador por HTTP: recibe cookie, ve su código tras pagar; el vendedor con sesión no lo ve', async () => {
+  (await import('../src/orders.js')).expireOrders(new Date(Date.now() + 3_600_000));
+  const O = await import('../src/orders.js');
+  const S = await import('../src/security.js');
+  const m = await M.createMerchant({ name: 'Venta Segura', ownerName: 'Ana', clabe: config.pey.testClabe });
+  const o = await O.createOrder({ merchantId: m.id, amount: 200, concept: 'Bici' });
+  const fake = { headers: {}, setHeader(k, v) { this.headers[k] = v; } };
+  S.createSession(fake, m.id);
+  const sellerCookie = fake.headers['Set-Cookie'].split(';')[0];
+  const sv = await fetch(base + `/p/${o.code}`, { headers: { cookie: sellerCookie } });
+  assert.equal(sv.headers.get('set-cookie'), null); // el vendedor no reclama el cobro
+  const bv = await fetch(base + `/p/${o.code}`);
+  const buyerCookie = bv.headers.get('set-cookie').split(';')[0];
+  assert.match(await bv.text(), /Tu protección como comprador/);
+  await fetch(base + `/dev/simulate-payment/${o.code}`, { method: 'POST' });
+  const pin = O.getOrderById(o.id).delivery_pin;
+  assert.match(await (await fetch(base + `/p/${o.code}`, { headers: { cookie: buyerCookie } })).text(), new RegExp(`>${pin}<`));
+  assert.doesNotMatch(await (await fetch(base + `/p/${o.code}`, { headers: { cookie: sellerCookie } })).text(), new RegExp(`>${pin}<`));
+  const r = await fetch(base + `/api/orders/${o.code}/reclamo`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: buyerCookie }, body: JSON.stringify({ reason: 'No me entregó la bici' }) });
+  assert.equal((await r.json()).disputeStatus, 'OPEN');
+});

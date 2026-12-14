@@ -28,6 +28,7 @@ BASE_URL=https://TU_DOMINIO
 
 | Cómo lo dispara el usuario | Llamada a Pey | Código |
 |---|---|---|
+| **Modo vendedor** (`/panel/vender`) — caso principal | `POST /codi/qr` con monto y concepto; si el comprador abre el link en su celular, `POST /codi/pn` a su número | `src/app.js` → `createOrder()` · `sendPushForOrder()` en `src/orders.js` |
 | **Compra de boletos** (`/e/:code`) | `POST /codi/qr` (o `/codi/pn`) por precio × cantidad | `src/tickets.js` → `buyTickets()` → `createOrder()` |
 | Pedido en la tienda web o por WhatsApp (QR) | `POST /codi/qr` con `amount`, `concept`, `numRef`, `expiration`, `generateImage`, `bankAccountId`, `metadata.orderCode` | `src/orders.js` → `createOrder()` → `src/pey.js` → `createCodiQr()` |
 | "Cobro a mi celular" | `POST /codi/pn` con `phoneNumber` | `src/pey.js` → `sendCodiPush()` |
@@ -67,10 +68,10 @@ npm run seed -- --cuenta-de-la-llave
 DEMO_PUBLIC=1 npm start           # 2) abre BASE_URL/demo
 ```
 
-1. Abre `BASE_URL/demo` → **Comprar boleto** (Posada Tech CDMX, $1) → escribe tu nombre → Comprar con CoDi.
-2. Escanea el QR con tu app bancaria y paga **$1**.
-3. En segundos la página dice "Pago recibido" y muestra **tu boleto con QR**. El panel muestra `codi.qr.payment_received · firma verificada ✔ · Pagado` y "Vendidos 1". En **Webhook Logs** de Pey aparece la entrega con `200`.
-4. Abre **Escáner de puerta** en otro celular y escanea el boleto: **✅ PASA**. Escanéalo otra vez: **⚠️ YA SE USÓ**.
+1. Abre `BASE_URL/demo` → **Cobrar como vendedor** → monto **$1** → "Generar cobro CoDi". La pantalla dice **⏳ Esperando pago**.
+2. Toca **Enviar por WhatsApp** y mándatelo. Abre el link en tu celular y paga: escanea el QR desde otro dispositivo, o usa "Recibir cobro" para que llegue a tu app bancaria.
+3. En segundos la pantalla del vendedor pasa a **✅ Pago verificado**. El panel muestra `codi.qr.payment_received · firma verificada ✔ · Pagado`, y en **Webhook Logs** de Pey aparece la entrega con `200`.
+4. **Extra:** compra un boleto del evento demo y valídalo en el escáner de puerta (✅ y luego ⚠️ ya usado).
 
 Si el webhook no llega: revisa que `BASE_URL` sea HTTPS público, que el secreto sea el de esa key (cada key tiene un solo webhook) y la consola del servidor (`[webhook]`). El botón "Ya pagué" concilia consultando a Pey.
 

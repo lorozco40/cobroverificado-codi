@@ -33,15 +33,17 @@ Modelo de amenazas y controles de CobraYa. Principio guía: **no custodiamos din
 | 16 | Pérdida de datos | Respaldo en caliente consistente: `npm run admin -- respaldo` | `admin.js` |
 | 18 | Mensajes falsos al webhook de WhatsApp | Firma `X-Hub-Signature-256` (HMAC-SHA256 con el App Secret, comparación en tiempo constante); se ignoran mensajes de otros números de la cuenta; deduplicación por id de mensaje | `channels/whatsapp.js`, `app.js` |
 | 19 | Cobro falso en un link de pago (manipular el monto) | El monto sale del link guardado, no del formulario; el nombre del pagador se limpia y se recorta | `paymentLinks.js` |
+| 20 | Vendedor que cobra y no entrega (riesgo para el comprador) | Código de entrega visible solo para el dispositivo comprador (cookie HttpOnly; el vendedor con sesión no lo reclama); el vendedor lo captura con máx. 5 intentos; reclamo ligado al pago (15 días); reputación pública; suspensión con 3 reclamos; comprobante con evidencia | `protection.js` |
 | 17 | Fuga por encabezados | `Referrer-Policy: no-referrer`, sin `X-Powered-By`, HSTS en HTTPS, `nosniff`, `X-Frame-Options: DENY` | `security.js` |
 
-Todas estas reglas tienen pruebas automatizadas en `test/` (32 pruebas).
+Todas estas reglas tienen pruebas automatizadas en `test/` (44 pruebas).
 
 ## Lo que falta para producción
 
 - [ ] **Verificación de identidad (KYC ligero)**: comparar titular y RFC con la cuenta; definir con Pey quién es responsable de KYC y PLD (prevención de lavado).
 - [ ] **Límites de uso compartidos** (Redis) si se corre más de una instancia.
 - [ ] **Rotación de llaves**: soporte de varias versiones de `APP_SECRET` (el formato cifrado ya lleva prefijo `v1`).
+- [ ] **Custodia en garantía (escrow) con un socio regulado**, para retener el pago hasta la entrega. Hoy la protección es por evidencia y reputación porque CobraYa no custodia fondos.
 - [ ] **Bitácora de auditoría** de acciones del comercio (cambios de precio, cobros manuales).
 - [ ] **Monitoreo y alertas** (webhooks rechazados, picos de pagos extra o de reportes).
 - [ ] **Pruebas de penetración** y revisión de dependencias en CI (`npm audit`).

@@ -13,6 +13,7 @@ import * as S from './security.js';
 import * as V from './views.js';
 import * as L from './paymentLinks.js';
 import * as T from './tickets.js';
+import * as P from './protection.js';
 import { getDb } from './db.js';
 import { storeUrl, storeChatLinks, linkChatUrls, onboardingLinks } from './links.js';
 import { handle as handleChat, hasChannel } from './engine.js';
@@ -89,7 +90,7 @@ export function createApp({ whatsapp } = {}) {
     const m = config.demo.enabled && M.getMerchantBySlug(config.demo.slug);
     if (!m) return res.status(404).end();
     S.createSession(res, m.id, { readOnly: true });
-    res.redirect(303, '/panel');
+    res.redirect(303, _req.body?.to === 'vender' ? '/panel/vender' : '/panel');
   });
 
   // ---------- Alta de comercio ----------
@@ -248,11 +249,47 @@ export function createApp({ whatsapp } = {}) {
     }
   });
 
+  // Comprador en celular: recibir el mismo cobro como notificación CoDi en su app bancaria.
+  app.post('/api/orders/:code/push', S.rateLimit('order-push', 5, MIN), async (req, res) => {
+    const o = O.getOrderByCode(req.params.code);
+    if (!o) return res.status(404).json({ error: 'No encontrado' });
+    try {
+      const r = await O.sendPushForOrder(o, req.body.phone);
+      res.json({ ok: true, last4: r.order.customer_phone_last4 });
+    } catch (e) {
+      res.status(e instanceof M.ValidationError ? 400 : 502).json({ error: errMessage(e) });
+    }
+  });
+
+  // ---------- Protección al comprador ----------
+  app.post('/api/orders/:code/recibido', S.rateLimit('buyer-action', 10, MIN), (req, res) => {
+    try { res.json(O.publicOrder(P.buyerConfirmReceived(req.params.code, S.parseCookies(req.headers.cookie)))); } catch (e) { res.status(400).json({ error: errMessage(e) }); }
+  });
+  app.post('/api/orders/:code/reclamo', S.rateLimit('buyer-action', 10, MIN), (req, res) => {
+    try { res.json(O.publicOrder(P.openDispute(req.params.code, S.parseCookies(req.headers.cookie), req.body.reason))); } catch (e) { res.status(400).json({ error: errMessage(e) }); }
+  });
+
+  // Imagen del QR para descargar o compartir (algunas apps bancarias leen QR desde la galería).
+  app.get('/p/:code/qr.png', (req, res) => {
+    const o = O.getOrderByCode(req.params.code);
+    if (!o?.qr_image) return res.status(404).end();
+    res.type('png').set('Content-Disposition', `inline; filename="cobro-${o.code}.png"`).send(Buffer.from(o.qr_image.split(',')[1], 'base64'));
+  });
+
   app.get('/p/:code', async (req, res) => {
     const o = O.getOrderByCode(req.params.code);
     if (!o) return res.status(404).send(V.messagePage('No encontrado', 'Este cobro no existe.'));
     const tickets = o.event_id ? await Promise.all(T.ticketsForOrder(o.id).map(async (t) => ({ ...t, qr: await T.ticketQr(t.token) }))) : [];
-    res.send(V.payPage(o, M.getMerchantById(o.merchant_id), { simulate: canSimulate(o), tickets, event: o.event_id ? T.getEventById(o.event_id) : null }));
+    const sess = S.loadSession(req);
+    const buyer = P.resolveBuyer(o, S.parseCookies(req.headers.cookie), { isMerchantSession: sess?.merchant_id === o.merchant_id });
+    if (buyer.setCookie) {
+      const secure = config.baseUrl.startsWith('https://') ? '; Secure' : '';
+      res.setHeader('Set-Cookie', `${P.buyerCookieName(o.code)}=${buyer.setCookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 86400}${secure}`);
+    }
+    res.send(V.payPage(O.getOrderById(o.id), M.getMerchantById(o.merchant_id), {
+      simulate: canSimulate(o), tickets, event: o.event_id ? T.getEventById(o.event_id) : null,
+      isBuyer: buyer.isBuyer, claimedElsewhere: buyer.claimedElsewhere, rep: P.reputation(o.merchant_id),
+    }));
   });
 
   // ---------- Panel del comercio (sesión con cookie httpOnly + CSRF) ----------
@@ -320,11 +357,30 @@ export function createApp({ whatsapp } = {}) {
     back(res, req.body.open === '1' ? 'Tienda abierta: ya puedes recibir pedidos' : 'Tienda cerrada: no se aceptan pedidos nuevos');
   });
 
+  // ---------- Modo vendedor: cobrar, compartir el link y entregar cuando se pone verde ----------
+  app.get('/panel/vender', auth, (req, res) => res.send(V.sellPage(req.merchant, { csrf: req.csrf, recent: O.listOrders(req.merchant.id, 8).filter((o) => o.kind === 'CHARGE') })));
+
   app.post('/panel/cobro', auth, async (req, res) => {
     try {
-      const o = await O.createOrder({ merchantId: req.merchant.id, amount: req.body.amount, concept: req.body.concept, channel: 'mostrador' });
-      res.redirect(303, `/p/${o.code}`);
-    } catch (e) { back(res, errMessage(e)); }
+      const concept = [req.body.concept, req.body.customer].map((x) => String(x || '').trim()).filter(Boolean).join(' - ') || undefined;
+      const o = await O.createOrder({ merchantId: req.merchant.id, amount: req.body.amount, concept, channel: 'vendedor' });
+      res.redirect(303, `/panel/cobro/${o.code}`);
+    } catch (e) {
+      if (req.get('referer')?.includes('/panel/vender')) return res.status(400).send(V.sellPage(req.merchant, { csrf: req.csrf, error: errMessage(e), values: req.body, recent: [] }));
+      back(res, errMessage(e));
+    }
+  });
+
+  app.get('/panel/cobro/:code', auth, (req, res) => {
+    const o = O.getOrderByCode(req.params.code);
+    if (!o || o.merchant_id !== req.merchant.id) return back(res, 'Cobro no encontrado');
+    res.send(V.sellerChargePage(o, req.merchant, { simulate: canSimulate(o), csrf: req.csrf, flash: req.query.ok }));
+  });
+  app.post('/panel/cobro/:code/entregar', auth, (req, res) => {
+    try { P.confirmDeliveryWithPin(req.merchant.id, req.params.code, req.body.pin); res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent('Entrega confirmada con el código del comprador')}`); } catch (e) { res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent(errMessage(e))}`); }
+  });
+  app.post('/panel/cobro/:code/resolver', auth, (req, res) => {
+    try { P.resolveDispute(req.merchant.id, req.params.code); res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent('Reclamo marcado como resuelto')}`); } catch (e) { back(res, errMessage(e)); }
   });
 
   app.post('/panel/pedidos/:code/estado', auth, (req, res) => {

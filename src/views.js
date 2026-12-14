@@ -63,9 +63,8 @@ const codiGuide = `<details class="card"><summary>¿Primera vez pagando con CoDi
 
 export function homePage(onb = {}) {
   return layout('Inicio', `
-<div class="card"><h1>Cobra con CoDi en minutos</h1>
-<p class="muted">Lo que hoy cobras por transferencia y confirmas a mano revisando capturas, CobraYa lo cobra con CoDi y lo confirma solo.
-Pedidos por WhatsApp, anticipos de reservas, boletos o servicios: el dinero cae directo en tu cuenta y te avisamos al instante. Sin terminal y sin comisión de tarjeta.</p>
+<div class="card"><h1>Entrega solo cuando el pago es real</h1>
+<p class="muted"><b>Adiós al depósito fantasma.</b> Si vendes por WhatsApp, Facebook o Marketplace, no entregues viendo una captura: genera un cobro CoDi, compártelo con un botón y entrega solo cuando tu pantalla se ponga verde. El dinero cae directo en tu cuenta. Sin terminal y sin comisión de tarjeta.</p>
 <a class="btn" href="/alta">Dar de alta mi negocio</a>
 ${onb.wa ? ` <a class="btn alt" href="${h(onb.wa)}">💬 Hacerlo por WhatsApp</a>` : ''}${onb.tg ? ` <a class="btn alt" href="${h(onb.tg)}">Telegram</a>` : ''}
 </div>
@@ -131,20 +130,30 @@ ${codiGuide}
 <p class="muted small" style="text-align:center"><a href="/t/${h(merchant.slug)}/reportar">¿Algo raro con esta tienda? Repórtala</a></p>`, { scripts: ['store.js'] });
 }
 
-export function payPage(order, merchant, { simulate = isMock(), tickets = [], event = null } = {}) {
+export function payPage(order, merchant, { simulate = isMock(), tickets = [], event = null, isBuyer = false, claimedElsewhere = false, rep = null } = {}) {
+  const isProtected = ['CHARGE', 'ORDER'].includes(order.kind) && !order.event_id;
   const items = JSON.parse(order.items_json || '[]');
   const lines = items.map((l) => `<tr><td>${l.qty} × ${h(l.name)}</td><td style="text-align:right">${money(l.subtotal)}</td></tr>`).join('');
   const isStatic = order.kind === 'STATIC';
   const remaining = Math.max(0, order.total - order.amount_paid);
   return layout(`Pago ${merchant.name}`, `
-<div class="card qr" id="order" data-code="${h(order.code)}" data-status="${h(order.status)}" data-expires="${h(order.expires_at || '')}" data-static="${isStatic ? 1 : 0}" data-ticket="${event ? 1 : 0}">
+<div class="card qr" id="order" data-code="${h(order.code)}" data-status="${h(order.status)}" data-expires="${h(order.expires_at || '')}" data-static="${isStatic ? 1 : 0}" data-ticket="${event || isProtected ? 1 : 0}">
  <h1>${h(merchant.name)}</h1>
  ${isStatic ? '<p class="muted">Escribe el monto en tu app al pagar</p>' : `<div class="total" style="justify-content:center"><span>${money(order.total)}</span></div>`}
  <p class="muted">${h(order.concept)}</p>
  <div id="pending" ${['PAID', 'EXPIRED'].includes(order.status) ? 'hidden' : ''}>
   ${order.method === 'PN'
     ? `<p>Te enviamos un cobro CoDi al celular <b>••••${h(order.customer_phone_last4 || '')}</b>. Ábrelo en la app de tu banco y autorízalo.</p>`
-    : `<img alt="Código QR CoDi para pagar" src="${order.qr_image}"><p>Escanéalo con la app de tu banco (CoDi).</p>`}
+    : `<img alt="Código QR CoDi para pagar" src="${order.qr_image}"><p>Escanéalo con la app de tu banco (CoDi).</p>
+       ${isStatic ? '' : `<div id="pushBox" class="small" style="background:#eef7f1;border-radius:10px;padding:10px;text-align:left;margin:10px 0">
+        <b>📱 ¿Abriste este link en tu celular?</b> No puedes escanear tu propia pantalla: te mandamos el cobro directo a tu app bancaria.
+        <div class="row" style="margin-top:6px;gap:6px"><input id="pushPhone" inputmode="numeric" maxlength="10" placeholder="Tu celular a 10 dígitos" style="margin:0"><button class="btn sm" id="pushBtn" style="flex:0">Recibir cobro</button></div>
+        <span id="pushMsg"></span>
+        <div style="margin-top:6px">O <a href="/p/${h(order.code)}/qr.png" download="cobro-codi.png">descarga el QR</a> si tu app bancaria lee códigos desde la galería.</div></div>`}`}
+  ${isProtected && claimedElsewhere ? '<p class="alert small">⚠️ Este cobro ya se abrió como comprador en otro dispositivo. Si no fuiste tú, no pagues y avisa al vendedor.</p>' : ''}
+  ${isProtected && rep ? `<div class="small" style="background:#f6f2ff;border-radius:10px;padding:10px;text-align:left;margin-bottom:8px">🛡️ <b>Tu protección como comprador</b><br>
+   Vendedor: <b>${h(merchant.name)}</b> ${rep.verified ? '<span class="badge ACTIVE">✔ Verificado</span>' : '<span class="badge">Nuevo</span>'} · ${rep.sales} ventas verificadas · ${rep.delivered} entregas confirmadas · ${rep.open_disputes} reclamos abiertos<br>
+   Al pagar recibirás un <b>código de entrega</b>: dáselo al vendedor solo cuando tengas tu producto. Si no te entrega, puedes reclamar aquí durante 15 días y queda registrado.</div>` : ''}
   <p class="small" style="background:#f1f3f5;border-radius:10px;padding:10px;text-align:left">🔎 <b>Antes de autorizar, verifica en tu app:</b><br>
    Beneficiario: <b>${h(merchant.owner_name)}</b>${order.num_ref ? `<br>Referencia: <b>${h(order.num_ref)}</b>` : ''}<br>Concepto: <b>${h(order.concept)}</b>${isStatic ? '' : `<br>Monto: <b>${money(order.total - order.amount_paid)}</b>`}<br>
    <span class="muted">Si el nombre no coincide, no pagues.</span></p>
@@ -158,6 +167,7 @@ export function payPage(order, merchant, { simulate = isMock(), tickets = [], ev
   <p class="ok" style="font-size:24px">✅ ¡Pago recibido!</p>
   <p>Comprobante #${h(order.code)}<br><span class="muted small" id="paidAt">${h(localTime(order.paid_at))}</span></p>
   <p class="muted small">Guarda o toma captura de esta pantalla.</p>
+  ${isProtected && order.status === 'PAID' ? buyerProtectionBox(order, merchant, isBuyer) : ''}
   ${tickets.length ? `<h2 style="margin-top:18px">🎟️ ${tickets.length === 1 ? 'Tu boleto' : 'Tus boletos'} para ${h(event.title)}</h2>
    <p class="muted small">Muestra el QR en la entrada. Cada boleto sirve una sola vez.</p>
    ${tickets.map((t) => `<div style="margin:12px 0"><img alt="QR del boleto ${t.seq}" src="${t.qr}" style="width:220px"><br>
@@ -258,6 +268,8 @@ ${readOnly ? '' : chatBox(merchant, canLink)}
   <div><label>Monto</label><input name="amount" type="number" step="0.01" min="1" required></div>
   <div style="flex:0;align-self:end"><button class="btn">Crear link</button></div>
  </form></div>
+<div class="card" style="text-align:center"><a class="btn" href="/panel/vender" style="font-size:18px">💸 Cobrar y mandar por WhatsApp/Facebook</a>
+ <p class="muted small">Genera el cobro, compártelo y entrega cuando tu pantalla se ponga verde.</p></div>
 <div class="card"><h2>Cobro rápido</h2>
  <form method="post" action="/panel/cobro" class="row">${f}
   <div><label>Monto</label><input name="amount" type="number" step="0.01" min="1" required></div>
@@ -295,9 +307,13 @@ export function demoPage(m, { links = [], shows = [], chat = {}, mock, simulatio
   const ev = shows[0];
   return layout('Demo para el jurado', `
 <div class="card"><h1>Demo de CobraYa para el jurado</h1>
-<p>Cobro CoDi de principio a fin con la API de Pey: <b>se genera el cobro → se paga desde la app bancaria → Pey manda el webhook de pago recibido → el sistema reacciona solo</b>. En esta demo, el pago <b>emite el boleto de un evento</b> y la puerta lo valida una sola vez. Nadie revisa capturas.</p>
+<p><b>Adiós al depósito fantasma.</b> Quien vende por WhatsApp, Facebook o Marketplace hoy entrega viendo una captura de transferencia que puede ser falsa. Con CobraYa: <b>se genera un cobro CoDi con la API de Pey → se comparte por WhatsApp o Facebook → el comprador paga desde su app bancaria → el webhook de pago recibido pone la pantalla del vendedor en verde</b>. Ninguna captura la pone en verde.</p>
 <p class="muted small">${mock ? 'Este servidor está en modo demo: los QR son simulados.' : 'Este servidor usa la API real de Pey: los QR son cobros CoDi reales.'}
 ${simulation || mock ? ' Si no quieres pagar, usa el botón <b>"Simular webhook de pago"</b>: dispara el mismo flujo que el webhook de Pey (solo en esta tienda demo).' : ''}</p></div>
+<div class="card" style="text-align:center;border:2px solid var(--brand)"><h2>⭐ Prueba principal: cobra como vendedor</h2>
+ <p class="muted">Genera un cobro de $1, mándatelo por WhatsApp, págalo (o simula el webhook) y mira cómo la pantalla del vendedor pasa de <b>⏳ Esperando pago</b> a <b>✅ Pago verificado</b>.</p>
+ <form method="post" action="/demo/panel"><input type="hidden" name="to" value="vender"><button class="btn" style="font-size:18px">💸 Cobrar como vendedor</button></form></div>
+<h2 style="margin-top:24px">El mismo principio en la puerta de un evento</h2>
 ${ev ? `<div class="grid">
  <div class="card"><h2>1. Compra un boleto</h2><p class="muted">${h(ev.title)} · ${money(ev.price)}. El boleto aparece solo cuando llega el pago.</p><a class="btn" href="/e/${h(ev.code)}" target="_blank">Comprar boleto</a></div>
  <div class="card"><h2>2. Pásalo por la puerta</h2><p class="muted">Abre el escáner en otro celular (o pega el código): la primera vez ✅, la segunda ⚠️ ya usado.</p><a class="btn" href="/puerta/${h(ev.door_token)}" target="_blank">Abrir escáner de puerta</a></div>
@@ -309,10 +325,85 @@ ${ev ? `<div class="grid">
  <div class="card"><h2>Anticipo con link</h2><p class="muted">Link de pago reutilizable: cada persona recibe su propio cobro.</p>${link ? `<a class="btn" href="/l/${h(link.code)}" target="_blank">${h(link.title)} · ${money(link.amount)}</a>` : '<span class="muted">Sin links</span>'}</div>
 </div>
 <div class="card"><h2>Cómo verificarlo</h2><ol class="steps">
- <li>Compra un boleto: verás el QR CoDi creado con <code>POST /codi/qr</code> de Pey y aún <b>no</b> hay boleto.</li>
- <li>Paga (o simula): llega <code>codi.qr.payment_received</code>, el pedido pasa a <b>Pagado</b> y aparece tu boleto con su QR.</li>
- <li>Valida el boleto en la puerta: entra una vez; si lo intentas de nuevo, aparece "ya usado".</li></ol>
+ <li>Cobra como vendedor: se crea un cobro CoDi real con <code>POST /codi/qr</code> y la pantalla dice <b>Esperando pago</b>.</li>
+ <li>Paga desde tu app bancaria (QR, o "Recibir cobro" si abriste el link en el celular) o simula el webhook.</li>
+ <li>Llega <code>codi.qr.payment_received</code> con firma verificada: la pantalla pasa a <b>✅ Pago verificado</b> y el panel lo registra en "Webhooks de Pey en vivo".</li></ol>
  <p class="muted small">Código y documentación en el repositorio del proyecto (README, docs/PUESTA-EN-MARCHA.md).</p></div>`);
+}
+
+function buyerProtectionBox(o, merchant, isBuyer) {
+  const evidence = `<table class="small" style="text-align:left;margin-top:10px">
+    <tr><td>Beneficiario (titular registrado ante Banxico)</td><td><b>${h(merchant.owner_name)}</b></td></tr>
+    <tr><td>Pagado</td><td>${h(localTime(o.paid_at))}</td></tr>
+    ${o.transaction_ref ? `<tr><td>Transacción Pey</td><td><code>${h(o.transaction_ref)}</code></td></tr>` : ''}
+    <tr><td>Entrega</td><td>${o.delivered_at ? `✅ ${h(localTime(o.delivered_at))} (${o.delivered_by === 'PIN' ? 'con tu código' : 'confirmada por ti'})` : 'Pendiente'}</td></tr>
+    ${o.dispute_status ? `<tr><td>Reclamo</td><td><b>${o.dispute_status === 'OPEN' ? 'Abierto' : 'Resuelto'}</b> · ${h(o.dispute_reason)}</td></tr>` : ''}</table>`;
+  if (!isBuyer) return `<details style="margin-top:10px"><summary class="small">Comprobante</summary>${evidence}</details>`;
+  if (o.delivered_at) return `<div class="card" style="background:#eef7f1">✅ <b>Entrega confirmada.</b>${evidence}</div>`;
+  return `<div class="card" style="background:#f6f2ff;text-align:center">
+   <div class="small muted">Tu código de entrega</div>
+   <div style="font-size:44px;font-weight:900;letter-spacing:10px">${h(o.delivery_pin)}</div>
+   <p class="small">Dáselo al vendedor <b>solo cuando tengas tu producto o servicio</b>. Es la prueba de que te entregaron.</p>
+   <p><button class="btn sm" id="receivedBtn">Ya recibí mi producto</button></p>
+   ${o.dispute_status === 'OPEN' ? '<p class="err small">Tu reclamo está abierto; el vendedor ya fue notificado.</p>' : `
+   <details><summary class="small">No me entregaron o hay un problema</summary>
+    <textarea id="disputeReason" rows="3" maxlength="500" placeholder="¿Qué pasó?"></textarea>
+    <button class="btn danger sm" id="disputeBtn">Abrir reclamo</button></details>`}
+   <span id="protMsg" class="small"></span>${evidence}
+   <p class="muted small">Con este comprobante puedes reclamar ante Profeco. Los pagos CoDi no tienen contracargo, por eso registramos la evidencia.</p></div>`;
+}
+
+export function sellPage(merchant, { csrf, error, values = {}, recent = [] } = {}) {
+  return layout('Cobrar', `
+<div class="card" style="max-width:520px;margin:14px auto">
+ <h1>💸 Nuevo cobro</h1>
+ <p class="muted">Genera el cobro, mándalo por WhatsApp o Facebook, y entrega solo cuando tu pantalla se ponga <b style="color:var(--brand2)">verde</b>.</p>
+ ${error ? `<p class="err">${h(error)}</p>` : ''}
+ <form method="post" action="/panel/cobro">${csrfField(csrf)}
+  <label>Monto</label><input name="amount" type="number" step="0.01" min="1" required inputmode="decimal" value="${h(values.amount)}" style="font-size:28px;font-weight:800">
+  <label>¿Qué vendes?</label><input name="concept" maxlength="30" required placeholder="Bicicleta rodada 26" value="${h(values.concept)}">
+  <label>Cliente (opcional)</label><input name="customer" maxlength="20" placeholder="Juan" value="${h(values.customer)}">
+  <button class="btn" style="width:100%;font-size:18px">Generar cobro CoDi</button>
+ </form>
+</div>
+${recent.length ? `<div class="card" style="max-width:520px;margin:14px auto"><h2>Últimos cobros</h2><table>${recent.map((o) => `<tr><td><a href="/panel/cobro/${h(o.code)}">${h(o.concept)}</a></td><td>${money(o.total)}</td><td><span class="badge ${h(o.status)}">${STATUS_ES[o.status] || h(o.status)}</span></td></tr>`).join('')}</table></div>` : ''}`,
+  { nav: '<a href="/panel">Mi panel</a>' });
+}
+
+export function sellerChargePage(order, merchant, { simulate, csrf, flash } = {}) {
+  const url = `${config.baseUrl}/p/${order.code}`;
+  const msg = `Hola, te comparto el cobro de ${merchant.name}: ${order.concept} por ${money(order.total)}. Págalo con CoDi desde la app de tu banco aquí: ${url} — la confirmación me llega automática.`;
+  const paid = order.status === 'PAID';
+  return layout('Cobro en curso', `
+<div id="seller" data-code="${h(order.code)}" data-status="${h(order.status)}" data-url="${h(url)}" data-msg="${h(msg)}" style="max-width:520px;margin:0 auto">
+ <div id="banner" class="card" style="text-align:center;color:#fff;background:${paid ? '#0f9d58' : '#b26a00'};border:0">
+  <div id="bannerTitle" style="font-size:26px;font-weight:800">${paid ? '✅ PAGO VERIFICADO' : '⏳ ESPERANDO PAGO'}</div>
+  <div id="bannerText" style="font-size:16px;margin-top:6px">${paid ? 'Pey confirmó el depósito. Ya puedes entregar.' : 'No entregues con una captura: espera a que esta pantalla se ponga verde.'}</div>
+ </div>
+ <div class="card qr">
+  <div class="total" style="justify-content:center"><span>${money(order.total)}</span></div>
+  <p class="muted">${h(order.concept)}</p>
+  <div id="share" ${paid ? 'hidden' : ''}>
+   <p><b>Mándale el cobro a tu cliente:</b></p>
+   <p><a class="btn" style="background:#25D366;width:100%;max-width:340px" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar por WhatsApp</a></p>
+   <p><button class="btn alt" id="shareBtn" style="width:100%;max-width:340px">Compartir (Facebook, Messenger…)</button></p>
+   <p><button class="btn alt" id="copyBtn" style="width:100%;max-width:340px">Copiar link</button> <span id="copied" class="ok small" hidden>¡Copiado!</span></p>
+   <p class="muted small">¿Está contigo en persona? Que escanee este QR con la app de su banco:</p>
+   <img alt="QR CoDi del cobro" src="${order.qr_image}" style="width:240px">
+   ${simulate ? '<p><button class="btn alt sm" id="sim">Simular webhook de pago (demo)</button></p>' : ''}
+  </div>
+  <p class="muted small" id="paidInfo" ${paid ? '' : 'hidden'}>Comprobante #${h(order.code)} · confirmado por webhook de Pey</p>
+  ${flash ? `<p class="ok">${h(flash)}</p>` : ''}
+  ${paid && order.dispute_status === 'OPEN' ? `<div class="alert" style="text-align:left">⚠️ <b>Reclamo del comprador:</b> ${h(order.dispute_reason)}
+    <form method="post" action="/panel/cobro/${h(order.code)}/resolver" style="margin-top:6px">${csrfField(csrf)}<button class="btn alt sm">Marcar como resuelto</button></form></div>` : ''}
+  ${paid && !order.delivered_at ? `<div style="background:#f6f2ff;border-radius:12px;padding:12px">
+    <b>Al entregar, pide al comprador su código de 4 dígitos</b><br><span class="small muted">Es tu prueba de entrega.</span>
+    <form method="post" action="/panel/cobro/${h(order.code)}/entregar" class="row" style="gap:6px;margin-top:8px;max-width:320px;margin-left:auto;margin-right:auto">${csrfField(csrf)}
+     <input name="pin" inputmode="numeric" maxlength="4" required placeholder="0000" style="margin:0;font-size:22px;text-align:center;letter-spacing:6px"><button class="btn" style="flex:0">Entregado</button></form></div>` : ''}
+  ${order.delivered_at ? `<p class="ok">📦 Entregado ${h(localTime(order.delivered_at))} · ${order.delivered_by === 'PIN' ? 'código del comprador verificado' : 'confirmado por el comprador'}</p>` : ''}
+ </div>
+ <p style="text-align:center"><a class="btn alt" href="/panel/vender">+ Nuevo cobro</a> <a class="btn alt" href="/panel">Panel</a></p>
+</div>`, { scripts: ['seller.js'], nav: '<a href="/panel">Mi panel</a>' });
 }
 
 export function eventPage(ev, merchant, { stats, blocked, error, values = {} } = {}) {

@@ -416,6 +416,7 @@ export function wireNotifications() {
   });
   bus.on('login.otp', ({ merchant, code }) => notifyMerchant(merchant, `🔐 Tu código para entrar al panel es: *${code}*\nVence en 10 minutos. Si no lo pediste, ignora este mensaje.`, {},
     config.whatsapp.templateOtp ? { name: config.whatsapp.templateOtp, lang: config.whatsapp.templateLang, params: [code], buttonParam: code } : null));
+  bus.on('order.dispute', ({ order, merchant }) => notifyMerchant(merchant, `⚠️ Reclamo del comprador en #${order.code} (${money(order.total)}): "${clean(order.dispute_reason)}". Resuélvelo desde tu panel.`));
   bus.on('merchant.activated', ({ merchant }) => notifyMerchant(merchant, '🎉 Banxico activó tu cuenta: ya puedes cobrar con CoDi.'));
   bus.on('merchant.reported', ({ merchant, suspended }) => (suspended ? notifyMerchant(merchant, '⚠️ Tu tienda fue suspendida temporalmente por reportes de clientes. Contáctanos para revisarla.') : null));
 }

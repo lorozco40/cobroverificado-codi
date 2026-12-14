@@ -81,6 +81,15 @@ function migrate(d) {
       customer_phone_last4 TEXT,
       customer_key TEXT,               -- HMAC de chat/teléfono/IP para límites sin guardar el dato en claro
       reference TEXT,                  -- referencia externa del comercio (API)
+      buyer_token_hash TEXT,           -- dispositivo del comprador (cookie); solo él ve el código de entrega
+      delivery_pin TEXT,               -- se genera al confirmarse el pago
+      pin_attempts INTEGER NOT NULL DEFAULT 0,
+      delivered_at TEXT,
+      delivered_by TEXT,               -- PIN (vendedor capturó el código) | BUYER (comprador confirmó)
+      dispute_status TEXT,             -- OPEN | RESOLVED
+      dispute_reason TEXT,
+      dispute_at TEXT,
+      transaction_ref TEXT,            -- transactionId de Pey del pago que liquidó el cobro
       event_id INTEGER,                -- compra de boletos
       qty INTEGER NOT NULL DEFAULT 1,
       holder_name TEXT,

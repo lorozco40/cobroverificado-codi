@@ -4,20 +4,50 @@
 
 > "Arranca con un solo cobro. Piensa en algo que hoy se paga con una transferencia y que alguien tiene que confirmar a mano."
 
-**Nuestra respuesta (caso principal):** los **eventos chicos** (posadas, talleres, clases, conciertos, reuniones de egresados) se cobran hoy por transferencia: el organizador pide la captura, revisa su banco una por una, apunta nombres en una lista y en la puerta compara a mano. Las capturas se pueden falsificar o compartir. CobraYa reemplaza todo eso:
+**Nuestra respuesta: el vendedor que entrega viendo una captura.** Quien vende por WhatsApp, Facebook o Marketplace recibe "ya te transferí" y una imagen del comprobante. Confirmar de verdad exige abrir su banco, buscar el depósito y compararlo, y muchas veces lo hace con el comprador enfrente o con un repartidor esperando. Ahí opera el fraude del **depósito fantasma**: comprobantes editados que el vendedor no alcanza a verificar.
 
-- **Un cobro CoDi que se confirma solo:** el webhook de pago recibido de Pey **emite el boleto**.
-- **Una puerta que valida cada boleto una sola vez**, con la cámara de un celular.
+**CobraYa ancla todo en un principio: nada se entrega hasta que Pey confirma el pago.**
 
-El mismo problema existe en cualquier venta por WhatsApp ("mándame tu captura"), y el mismo motor también lo resuelve.
+| Momento | Hoy | Con CobraYa |
+|---|---|---|
+| Cobrar | Pasar la CLABE por chat | Cobro CoDi con monto y concepto, compartido con un botón (WhatsApp, Facebook, Messenger) o QR en persona |
+| Confirmar | Revisar la captura o abrir el banco | Webhook de pago recibido de Pey, con firma verificada |
+| Entregar | Confiar | La pantalla se pone **verde** solo con pago real |
 
-Cubrimos los tres ejemplos de la convocatoria con el mismo motor:
+**Confianza en los dos sentidos.** El vendedor ya no entrega con capturas. El comprador recibe un **código de entrega** que solo él ve, puede **reclamar** si no le entregan (queda ligado al pago verificado por Pey y afecta la reputación del vendedor) y tiene un **comprobante con evidencia** para Profeco. Como CoDi no tiene contracargos y no custodiamos dinero, la protección se construye con evidencia y reputación; la custodia en garantía con un socio regulado queda en el roadmap.
+
+## ¿Dónde se usa más la transferencia? (por qué elegimos este caso)
+
+| Dónde se compra | Transferencia | Fuente |
+|---|---|---|
+| **Comercio por redes sociales y chat** | **54 %** de los compradores por redes en México prefiere transferencia | Reach Tools |
+| Ventas por WhatsApp (otro estudio) | 28 % transferencia + 15 % contra entrega | Aurora Inbox 2026 |
+| Tiendas en línea con checkout | 3.9 % de los pagos online | Conekta, vía AMVO |
+| Buen Fin y grandes tiendas | 3 % de preferencia | Ipsos (vía Inversor Latam) |
+| Compras chicas en persona | 4.4 % (hasta $500) y 7.6 % (más de $500) la usan con mayor frecuencia | ENIF 2024, BBVA Research |
+
+**Conclusión:** la transferencia domina donde la venta se cierra **por chat o redes y se entrega en persona**. Casi no se usa en el mostrador ni en las grandes tiendas, por eso descartamos comedores, cafeterías, tiendas departamentales y casetas.
+
+**El fraude está documentado:**
+
+- La Policía Cibernética de la CDMX alertó sobre el **"depósito fantasma"**, dirigido sobre todo a vendedores en redes y tiendas electrónicas (Uno TV, Expansión).
+- El "falso comprador" con comprobante falsificado es de las estafas más frecuentes en Marketplace (N+). Un ejemplo: una vendedora perdió un refrigerador por un comprobante falso de $3,000.
+- Mercado Pago y BBVA recomiendan verificar el pago en tu sistema antes de entregar, que es justo lo que CobraYa automatiza.
+
+**La tendencia empuja a favor:**
+
+- Uso de transferencias como medio de pago: 23.7 % de quienes tienen cuenta (ENIF 2024), frente a 8.2 % en 2021.
+- Banxico prevé que en 2026 las operaciones SPEI superen a las de tarjeta.
+- El 94 % de las transferencias es de hasta unos $13,200.
+- Desde el 14 de diciembre de 2026, todas las apps bancarias permiten transferir con el celular (ver abajo).
+
+**Aplicaciones del mismo principio:**
 
 | Ejemplo de la convocatoria | En CobraYa |
 |---|---|
-| Un checkout que marque un pedido como pagado | Tienda web y bot de WhatsApp: pedido → cobro CoDi → webhook → **PAGADO** → aviso al cliente y al comercio |
-| Confirmar una reserva cuando llega el anticipo | **Link de pago** reutilizable ("Anticipo de reserva $500"): cada persona recibe su cobro y queda registrado quién pagó |
-| **Habilitar la entrada a un evento al recibir el pago** (caso principal) | Página del evento → cobro CoDi → webhook → **boleto con QR** → escáner de puerta que lo valida **una sola vez** |
+| Un checkout que marque un pedido como pagado | **Modo vendedor** y tienda: verde solo con pago confirmado |
+| Confirmar una reserva cuando llega el anticipo | Links de pago para anticipos |
+| Habilitar la entrada a un evento al recibir el pago | Boleto que solo se emite con pago verificado y entra una vez |
 
 ## El problema, con datos
 
@@ -87,6 +117,19 @@ Todo sin que el comercio programe nada.
 | Tarjeta, meses sin intereses | Fuera de alcance: nuestro diferenciador es CoDi sin comisión | — |
 
 ## Fuentes
+
+- Reach Tools (54 % de compradores por redes en México prefiere transferencia): https://reach.tools/es/por-que-el-55-de-tus-clientes-de-whatsapp-abandonan-su-compra/
+- Aurora Inbox, estadísticas de ecommerce por WhatsApp 2026: https://www.aurorainbox.com/2026/03/04/estadisticas-ecommerce-whatsapp-latam/
+- AMVO, libro blanco de medios de pago (Conekta): https://amvo.org.mx/libro-blanco/medios-de-pago
+- Inversor Latam (Ipsos, Buen Fin 2026): https://inversorlatam.com/las-transferencias-crecen-mas-del-doble-que-las-tarjetas/
+- BBVA Research, inclusión financiera digital (ENIF 2024): https://www.bbvaresearch.com/wp-content/uploads/2025/06/2025-06-23-Resultados-Inclusion-Financiera-Digital.pdf
+- ENIF 2024, 23.7 % usa transferencias: https://americaretail-malls.com/paises/mexico/incremento-en-el-uso-de-transferencias-electronicas-en-mexico/
+- Uno TV, "depósito fantasma": https://www.unotv.com/tecnologia/compras-o-vendes-en-linea-policia-cibernetica-alerta-por-fraude-conocido-como-deposito-fantasma/
+- Expansión, depósito fantasma: https://expansion.mx/tendencias/2026/11/03/asi-funciona-la-estafa-del-deposito-fantasma
+- N+, falso comprador: https://www.nmas.com.mx/ciudad-de-mexico/seguridad/sandra-perdio-su-refrigerador-por-una-transferencia-falsa-de-3-mil-pesos/
+- Mercado Pago, comprobantes falsos: https://www.mercadopago.com.mx/blog/reconocer-comprobantes-pago-falsos-fraudes
+- Expansión, Banxico prevé que SPEI supere a tarjetas: https://expansion.mx/economia/2026/03/19/banxico-preve-que-transferencias-con-spei-superen-pagos-con-tarjetas-en-2026
+- Quadratín, 94 % de transferencias de bajo monto: https://mexico.quadratin.com.mx/transferencias-por-spei-crecieron-36-8-durante-2025-registra-banxico/
 
 - Milenio, "Entran en vigor cambios del SPEI el 14 de diciembre": https://www.milenio.com/negocios/cambios-spei-banxico-14-de-diciembre-cuatro-pasos-numero-celular
 - Telediario (80 millones de usuarios, 4.4 millones de comercios): https://www.telediario.mx/economia/cuando-entra-nuevo-spei-de-cuatro-pasos-verificacion-2026

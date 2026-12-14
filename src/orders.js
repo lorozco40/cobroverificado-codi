@@ -148,6 +148,31 @@ export async function getOrCreateStaticQr(merchantId) {
   return getOrderById(orderId);
 }
 
+/**
+ * El comprador abrió el link en su celular y no puede escanear su propia pantalla:
+ * le mandamos el mismo cobro como notificación CoDi a su app bancaria.
+ */
+export async function sendPushForOrder(order, phone) {
+  const o = getOrderById(order.id);
+  if (!o || o.status !== 'PENDING' || o.kind === 'STATIC') throw new ValidationError('Este cobro ya no está pendiente');
+  if (o.expires_at && o.expires_at < new Date().toISOString()) throw new ValidationError('Este cobro venció; pide uno nuevo');
+  phone = String(phone || '').replace(/\D/g, '');
+  if (!isValidPhone(phone)) throw new ValidationError('El celular debe tener 10 dígitos');
+  const phoneKey = hmac(`phone:${phone}`);
+  const since = new Date(Date.now() - 15 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19);
+  const { n } = db().prepare("SELECT COUNT(*) n FROM orders WHERE method = 'PN' AND customer_key = ? AND created_at > ?").get(phoneKey, since);
+  if (n >= 3) throw new ValidationError('Ya se enviaron varios cobros a ese celular. Intenta en unos minutos.');
+  const merchant = getMerchantById(o.merchant_id);
+  const res = await pey.sendCodiPush({
+    amount: o.total - o.amount_paid, concept: o.concept, numRef: o.num_ref, bankAccountId: merchant.bank_account_id, phoneNumber: phone,
+    metadata: { orderCode: o.code, merchant: merchant.slug, channel: o.channel },
+  });
+  // Conservamos el QR por si el comprador prefiere escanearlo; el webhook se concilia por orderCode o numRef.
+  db().prepare("UPDATE orders SET method = 'PN', customer_phone_enc = ?, customer_phone_last4 = ?, customer_key = COALESCE(customer_key, ?) WHERE id = ?")
+    .run(encrypt(phone), phone.slice(-4), phoneKey, o.id);
+  return { pushId: res.id, order: getOrderById(o.id) };
+}
+
 export const getOrderById = (id) => db().prepare('SELECT * FROM orders WHERE id = ?').get(id);
 export const getOrderByCode = (code) => db().prepare('SELECT * FROM orders WHERE code = ?').get(String(code || ''));
 
@@ -166,6 +191,7 @@ export function publicOrder(o) {
     code: o.code, kind: o.kind, status: o.status, total: o.total, amountPaid: o.amount_paid,
     remaining: o.kind === 'STATIC' ? null : Math.max(0, round2(o.total - o.amount_paid)),
     concept: o.concept, method: o.method, fulfillment: o.fulfillment, isTicket: !!o.event_id,
+    protected: ['CHARGE', 'ORDER'].includes(o.kind) && !o.event_id, deliveredAt: o.delivered_at, deliveredBy: o.delivered_by, disputeStatus: o.dispute_status,
     items: JSON.parse(o.items_json || '[]'), qrImage: o.qr_image, expiresAt: o.expires_at, paidAt: o.paid_at,
   };
 }

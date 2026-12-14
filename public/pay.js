@@ -64,6 +64,29 @@
     setTimeout(() => { check.disabled = false; }, 5000);
   });
 
+  const pushBtn = $('pushBtn');
+  if (pushBtn) pushBtn.addEventListener('click', async () => {
+    const phone = $('pushPhone').value.replace(/\D/g, '');
+    const out = $('pushMsg');
+    if (phone.length !== 10) { out.className = 'err'; out.textContent = 'Escribe 10 dígitos.'; return; }
+    pushBtn.disabled = true;
+    try {
+      const r = await fetch(`/api/orders/${code}/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'No se pudo enviar');
+      out.className = 'ok'; out.textContent = `Listo: abre la app de tu banco, te llegó el cobro al ••••${d.last4}.`;
+    } catch (e) { out.className = 'err'; out.textContent = e.message; pushBtn.disabled = false; }
+  });
+
+  const post = async (path, body) => {
+    const r = await fetch(`/api/orders/${code}/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || 'No se pudo completar'); return d;
+  };
+  const rec = $('receivedBtn');
+  if (rec) rec.addEventListener('click', async () => { try { await post('recibido'); location.reload(); } catch (e) { $('protMsg').className = 'err small'; $('protMsg').textContent = e.message; } });
+  const dis = $('disputeBtn');
+  if (dis) dis.addEventListener('click', async () => { try { await post('reclamo', { reason: $('disputeReason').value }); location.reload(); } catch (e) { $('protMsg').className = 'err small'; $('protMsg').textContent = e.message; } });
+
   const sim = $('sim');
   if (sim) sim.addEventListener('click', async () => {
     await fetch('/dev/simulate-payment/' + code, { method: 'POST' });

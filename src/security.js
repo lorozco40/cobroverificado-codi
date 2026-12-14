@@ -90,7 +90,7 @@ export function loadSession(req) {
 }
 
 // En la demo del jurado (solo lectura) se permite cobrar y mover pedidos, pero no cambiar la tienda.
-const READ_ONLY_ALLOWED = [/^\/panel\/cobro$/, /^\/panel\/pedidos\/[\w-]+\/estado$/, /^\/salir$/];
+const READ_ONLY_ALLOWED = [/^\/panel\/cobro$/, /^\/panel\/cobro\/[\w-]+\/entregar$/, /^\/panel\/pedidos\/[\w-]+\/estado$/, /^\/salir$/];
 
 /** Exige sesión; en POST valida además el token CSRF del formulario. */
 export function requireSession(getMerchant) {

@@ -1,21 +1,33 @@
 # CobraYa 💸
 
-**La entrada a tu evento se habilita sola cuando llega el pago.** Cobro CoDi con la API de Pey, webhook de pago recibido, boleto con QR y validación única en la puerta. Sin revisar capturas ni listas en papel.
+**Adiós al depósito fantasma.** Si vendes por WhatsApp, Facebook o Marketplace, hoy entregas viendo una captura de transferencia que puede ser falsa. Con CobraYa generas un cobro CoDi con la API de Pey, lo mandas por WhatsApp o Facebook, y **entregas solo cuando tu pantalla se pone verde**: el webhook de Pey confirma que el dinero ya está en tu cuenta.
 
 Proyecto para el **Hackatón México de Pey** · CoDi® vía la [API de Pey](https://docs.pey.mx).
 
-**El caso:** organizar una posada, un taller, una clase o un concierto chico hoy significa cobrar por transferencia, pedir la captura, revisar el banco una por una y comparar nombres en una lista en la puerta. Con CobraYa:
+**Cómo funciona:**
 
-1. 🎟️ El organizador crea el evento (precio y cupo) y comparte su página.
-2. 💳 El asistente compra: CobraYa genera un **cobro CoDi con la API de Pey** (QR o cobro a su celular). Todavía **no hay boleto**.
-3. 📡 Pey manda el **webhook de pago recibido** → el pedido queda **pagado** → se **emite el boleto con QR**.
-4. 🚪 En la puerta, el personal escanea con su celular: **✅ pasa una vez**, **⚠️ ya se usó** si lo intentan de nuevo.
+1. 💸 El vendedor escribe monto y producto → CobraYa crea un **cobro CoDi** (`POST /codi/qr`).
+2. 📲 Lo comparte **por WhatsApp, Facebook o Messenger** con un botón (o muestra el QR en persona). Si el comprador abrió el link en su celular, pide el cobro **directo a su app bancaria** (`POST /codi/pn`).
+3. 📡 El comprador paga → Pey manda el **webhook de pago recibido**, con firma verificada.
+4. ✅ La pantalla del vendedor cambia de **"⏳ Esperando pago: no entregues con una captura"** a **"✅ Pago verificado: ya puedes entregar"**, con vibración y sonido.
 
-| Evento | Boleto emitido al pagar | Puerta: pasa | Puerta: ya usado |
-|---|---|---|---|
-| ![Evento](docs/img/evento.png) | ![Boleto](docs/img/boleto-emitido.png) | ![Pasa](docs/img/puerta-pasa.png) | ![Usado](docs/img/puerta-usado.png) |
+| Vendedor: esperando | Comprador: paga con CoDi | Vendedor: verificado |
+|---|---|---|
+| ![Esperando](docs/img/vendedor-esperando.png) | ![Comprador](docs/img/comprador-pago.png) | ![Verificado](docs/img/vendedor-verificado.png) |
 
-El mismo motor de cobro también resuelve los otros dos ejemplos de la convocatoria: **un checkout que marca el pedido como pagado** (tienda) y **un anticipo que confirma una reserva** (links de pago). Incluye además un panel del organizador con los webhooks de Pey en vivo, seguridad completa ([detalle](docs/SEGURIDAD.md)) y un bot de WhatsApp implementado y pendiente de probar con Meta.
+**Y el comprador también queda protegido** (los pagos CoDi no tienen contracargo y CobraYa no custodia dinero, así que la protección se construye con evidencia):
+
+- Al pagar, **solo el comprador** ve un **código de entrega de 4 dígitos**. Lo da al recibir su producto y el vendedor lo captura: es la prueba de entrega para ambos.
+- Si no le entregan, el comprador abre un **reclamo** desde su comprobante. Queda ligado al pago verificado por Pey, se le avisa al vendedor y afecta su **reputación**, que todos ven antes de pagar. Con 3 reclamos, una tienda nueva se suspende.
+- El **comprobante** incluye el titular registrado ante Banxico, la transacción de Pey y las fechas de pago y entrega, útil para reclamar ante Profeco.
+
+| Comprador: código de entrega y reclamo | Vendedor: captura el código al entregar |
+|---|---|
+| ![Código](docs/img/comprador-codigo.png) | ![Captura](docs/img/vendedor-codigo.png) |
+
+**Por qué importa (datos en [JUSTIFICACION.md](docs/JUSTIFICACION.md)):** el 54 % de quienes compran por redes en México prefiere pagar con transferencia; la Policía Cibernética de la CDMX alertó sobre el fraude del "depósito fantasma" contra vendedores; y desde el 14 de diciembre de 2026 todas las apps bancarias permiten transferir con el celular, así que habrá más transferencias que verificar.
+
+**El mismo principio, otras puertas:** boletos de evento que solo se emiten con pago verificado y se validan una vez en la entrada, links de pago para anticipos y una tienda con checkout. El bot de WhatsApp para automatizar todo está implementado y queda como siguiente fase.
 
 > 📄 [Puesta en marcha (cobro de principio a fin)](docs/PUESTA-EN-MARCHA.md) · [Guion del video](docs/VIDEO.md) · [Justificación y competencia](docs/JUSTIFICACION.md) · [Idea y pitch](docs/IDEA.md) · [Caso de negocio](docs/CASO-NEGOCIO.md) · [Arquitectura](docs/ARQUITECTURA.md) · [Seguridad](docs/SEGURIDAD.md) · [Plan y entrega](docs/PLAN-20H.md) · [Guion de demo](docs/DEMO.md) · [Bitácora](docs/BITACORA.md)
 
@@ -23,12 +35,12 @@ El mismo motor de cobro también resuelve los otros dos ejemplos de la convocato
 
 ## Para el jurado
 
-- **Demo pública:** `https://<dominio>/demo`. Incluye el evento, el escáner de puerta y el panel del organizador en solo lectura con los **webhooks de Pey en vivo**.
-- **Cómo probar el cobro completo:**
-  1. En `/demo` toca **Comprar boleto** ($1, evento "Posada Tech CDMX"). Verás el QR CoDi real, creado con `POST /codi/qr`, y aún no hay boleto.
-  2. Paga desde tu app bancaria. Si no quieres pagar, usa "Simular webhook de pago".
-  3. Llega `codi.qr.payment_received`: el pedido pasa a **Pagado** y aparece tu boleto con QR.
-  4. Abre el **escáner de puerta** en otro celular y escanea el boleto (o pega su link): ✅ la primera vez, ⚠️ la segunda.
+- **Demo pública:** `https://<dominio>/demo`.
+- **Cómo probar el cobro completo (antifraude):**
+  1. En `/demo` toca **Cobrar como vendedor** → monto $1 → "Generar cobro CoDi". Es un cobro real, creado con `POST /codi/qr`.
+  2. Mándate el link por WhatsApp (botón verde) y ábrelo en tu celular: paga con el QR o con "Recibir cobro" en tu app bancaria. Si no quieres pagar, usa "Simular webhook de pago".
+  3. La pantalla del vendedor pasa de **⏳ Esperando pago** a **✅ Pago verificado** cuando llega `codi.qr.payment_received`. Ninguna captura la pone en verde.
+  4. **Extra:** compra un boleto del evento demo y valídalo en el escáner de puerta (✅ la primera vez, ⚠️ la segunda).
 - **Video (≤ 3 min):** guion en [docs/VIDEO.md](docs/VIDEO.md).
 - **Cómo se cumple la premisa** (API key → cobro → webhook): [docs/PUESTA-EN-MARCHA.md](docs/PUESTA-EN-MARCHA.md).
 
@@ -52,7 +64,7 @@ Pey **no tiene sandbox** todavía (lo indica su documentación), así que hay tr
 
 | Nivel | Cómo | Qué valida |
 |---|---|---|
-| 1. Pruebas automáticas | `npm test` (38 pruebas) | Boletos que solo se emiten al pagar, puerta de un solo uso, cupo, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
+| 1. Pruebas automáticas | `npm test` (44 pruebas) | Boletos que solo se emiten al pagar, puerta de un solo uso, cupo, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
 | 2. Modo demo | `npm start` sin `PEY_API_KEY` | Flujo completo de punta a punta con pagos simulados |
 | 3. Prueba real | `npm run pey:probe` con `PEY_API_KEY` | Llamadas reales a `api.pey.mx` con un QR de **$0.01** (como recomienda Pey) y la CLABE de prueba `012180015826225713`, que se activa al instante |
 
@@ -106,6 +118,8 @@ Todos los webhooks se verifican con **Standard Webhooks** (`webhook-id`, `webhoo
 |---|---|---|
 | POST | `/webhooks/pey` | Webhooks de Pey (Standard Webhooks) |
 | GET/POST | `/webhooks/whatsapp` | Verificación y mensajes de WhatsApp (`X-Hub-Signature-256`) |
+| GET · POST | `/panel/vender` · `/panel/cobro/:code` | Modo vendedor: crear cobro, compartir por WhatsApp/Facebook, pantalla verde al confirmarse |
+| POST | `/api/orders/:code/push` | El comprador en celular recibe el cobro en su app bancaria (`POST /codi/pn`) |
 | GET/POST | `/e/:code` | Página del evento y compra de boletos |
 | GET | `/boleto/:token` | Boleto con QR (se emite al confirmarse el pago) |
 | GET · POST | `/puerta/:door` · `/api/puerta/:door/checkin` | Escáner de puerta (link secreto) y validación de un solo uso |
@@ -125,6 +139,7 @@ src/
   pey.js             cliente de Pey (con modo demo) · probe.js prueba real
   orders.js          cobros, pagos parciales/extra, rechazos, expiración, entregas
   tickets.js         eventos, boletos emitidos al pagar y check-in de un solo uso
+  protection.js      protección al comprador: código de entrega, reclamos, reputación
   paymentLinks.js    links de pago reutilizables
   webhooks.js        verificación Standard Webhooks e idempotencia
   merchants.js       comercios, cuentas CoDi, catálogo, antifraude
@@ -132,7 +147,7 @@ src/
   crypto.js          AES-256-GCM para CLABE y teléfonos
   ai.js              catálogo y pedidos con LLM o reglas en español
   app.js · views.js  rutas y HTML (CSP estricta, JS en /public)
-test/                38 pruebas (node --test)
+test/                44 pruebas (node --test)
 deploy/              droplet: Node 22 + Caddy (HTTPS) + systemd
 docs/                justificación, arquitectura, seguridad, negocio, demo, bitácora
 ```
