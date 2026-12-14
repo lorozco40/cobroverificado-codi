@@ -123,7 +123,7 @@
 4. **Reputación visible antes de pagar** (ventas verificadas, entregas confirmadas, reclamos abiertos) y comprobante con evidencia para Profeco.
 5. La custodia en garantía (escrow) con un socio regulado queda en el roadmap.
 
-**Hecho**: 47 pruebas.
+**Hecho**: 44 pruebas.
 
 ## Sesión: atacar las debilidades del eje antifraude
 
