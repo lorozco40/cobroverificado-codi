@@ -65,11 +65,11 @@ function cookieAttrs(maxAgeSec) {
   return `; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure}`;
 }
 
-export function createSession(res, merchantId) {
+export function createSession(res, merchantId, { readOnly = false } = {}) {
   const id = crypto.randomBytes(32).toString('base64url');
   const csrf = crypto.randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString();
-  getDb().prepare('INSERT INTO sessions (id_hash, merchant_id, csrf, expires_at) VALUES (?, ?, ?, ?)').run(hmac(`sess:${id}`), merchantId, csrf, expires);
+  getDb().prepare('INSERT INTO sessions (id_hash, merchant_id, csrf, read_only, expires_at) VALUES (?, ?, ?, ?, ?)').run(hmac(`sess:${id}`), merchantId, csrf, readOnly ? 1 : 0, expires);
   res.setHeader('Set-Cookie', `${COOKIE}=${id}${cookieAttrs(SESSION_DAYS * 86_400)}`);
   return { csrf };
 }
@@ -88,6 +88,9 @@ export function loadSession(req) {
   return s;
 }
 
+// En la demo del jurado (solo lectura) se permite cobrar y mover pedidos, pero no cambiar la tienda.
+const READ_ONLY_ALLOWED = [/^\/panel\/cobro$/, /^\/panel\/pedidos\/[\w-]+\/estado$/, /^\/salir$/];
+
 /** Exige sesión; en POST valida además el token CSRF del formulario. */
 export function requireSession(getMerchant) {
   return (req, res, next) => {
@@ -97,8 +100,12 @@ export function requireSession(getMerchant) {
     if (req.method === 'POST' && !safeEqual(req.body?._csrf || req.get('x-csrf-token') || '', s.csrf)) {
       return res.status(403).send('Sesión inválida, recarga la página e intenta de nuevo.');
     }
+    if (req.method === 'POST' && s.read_only && !READ_ONLY_ALLOWED.some((r) => r.test(req.path))) {
+      return res.status(403).send('Esta es la demo pública: puedes cobrar y mover pedidos, pero no modificar la tienda.');
+    }
     req.merchant = m;
     req.csrf = s.csrf;
+    req.readOnly = !!s.read_only;
     next();
   };
 }

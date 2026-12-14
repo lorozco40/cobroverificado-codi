@@ -21,6 +21,21 @@ Cubrimos los tres ejemplos de la convocatoria con el mismo motor:
 - **Hoy el cobro en el chat es manual.** Meta lanzó en 2025 una función para que los negocios compartan su **CLABE** en el chat: el cliente transfiere, pero **la confirmación sigue siendo a mano** (captura y revisión en el banco).
 - **La tarjeta sale cara.** Un link de pago de Mercado Pago cobra 3.49 % + $4 + IVA por venta con dinero al instante (tarifa publicada en su sitio). CoDi no cobra comisión por operación (Banxico).
 
+## El cambio del SPEI del 14 de diciembre de 2026 lo vuelve más urgente
+
+Desde el 14 de diciembre de 2026 entran en vigor las Circulares 9/2026 y 10/2026 de Banxico (publicadas en el DOF el 17 de junio):
+
+- **Todas las apps bancarias** deben permitir transferir con el **número de celular de 10 dígitos**, además de CLABE o tarjeta.
+- El envío se homologa en **máximo cuatro pasos**, con una **pantalla de verificación** obligatoria: monto, nombre del beneficiario, institución, cuenta, referencia y concepto.
+- Banxico estima que beneficia a **más de 80 millones de usuarios** de transferencias y **4.4 millones de pequeños comercios** (Milenio, Telediario).
+
+**Qué significa para CobraYa**
+
+1. **Más transferencias, más confirmaciones manuales.** Pagar "a mi celular" será más fácil que nunca, pero el comercio sigue sin saber, sin revisar su banco, qué pedido le pagaron. El problema que resolvemos crece justo ahora.
+2. **El fraude se mueve con el volumen.** Las capturas falsas son el engaño típico de "ya te transferí". Con CobraYa el pedido solo se marca pagado cuando Pey confirma el dinero.
+3. **Alineado con la verificación de Banxico.** La página de pago muestra el **beneficiario, la referencia y el concepto** que el cliente verá en su app, con la indicación "si el nombre no coincide, no pagues". Es el mismo hábito que Banxico y la banca están promoviendo.
+4. **El celular como identificador ya es la norma.** CobraYa manda el cobro CoDi **al mismo número de WhatsApp** del cliente, sin pedirle CLABE ni que capture nada.
+
 ## Por qué CoDi (y su riesgo, dicho de frente)
 
 **A favor**
@@ -66,6 +81,10 @@ Todo sin que el comercio programe nada.
 | Tarjeta, meses sin intereses | Fuera de alcance: nuestro diferenciador es CoDi sin comisión | — |
 
 ## Fuentes
+
+- Milenio, "Entran en vigor cambios del SPEI el 14 de diciembre": https://www.milenio.com/negocios/cambios-spei-banxico-14-de-diciembre-cuatro-pasos-numero-celular
+- Telediario (80 millones de usuarios, 4.4 millones de comercios): https://www.telediario.mx/economia/cuando-entra-nuevo-spei-de-cuatro-pasos-verificacion-2026
+- Capital México (pantalla de verificación): https://www.capitalmexico.com.mx/economia/fraude-en-transferencias-spei-4-habitos-para-proteger-tu-dinero-en-diciembre/
 
 - Milenio, "México, segundo mercado más importante de AL para WhatsApp Business": https://www.milenio.com/negocios/mexico-segundo-mercado-mas-importante-de-al-para-whatsapp-business-m
 - Forbes México (Kantar, 69 % prefiere mensajería): https://forbes.com.mx/?p=1339657

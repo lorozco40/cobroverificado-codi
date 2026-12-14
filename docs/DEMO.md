@@ -1,4 +1,6 @@
-# Guion de demo (3 minutos)
+# Guion de demo en vivo (3 minutos)
+
+> Para el **video de entrega** usa [VIDEO.md](VIDEO.md); para que el jurado lo pruebe solo, la página `/demo`.
 
 ## Preparación
 

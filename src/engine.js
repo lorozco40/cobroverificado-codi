@@ -1,14 +1,14 @@
 // Motor de conversación independiente del canal (WhatsApp o Telegram).
 // El comercio se da de alta y opera platicando; el comprador pide en lenguaje natural y paga con CoDi sin salir del chat.
 // Los canales entregan eventos { chatId:'wa:…'|'tg:…', type:'text'|'button'|'image', text, buttonId, getImage, phone }.
-import { config, isMock } from './config.js';
+import { config } from './config.js';
 import { getDb } from './db.js';
 import { bus } from './events.js';
 import * as M from './merchants.js';
 import * as O from './orders.js';
 import * as L from './paymentLinks.js';
 import { parseCatalog, parseOrder } from './ai.js';
-import { simulatePayment } from './webhooks.js';
+import { simulatePayment, canSimulate } from './webhooks.js';
 import { storeUrl, storeChatLinks, magicLinkUrl, payUrl, paymentLinkUrl } from './links.js';
 import { createLoginCode, consumeLoginCode, hit } from './security.js';
 import { money, isValidPhone, round2 } from './utils.js';
@@ -84,7 +84,7 @@ const WELCOME = '¡Hola! Soy *CobraYa* 👋 Cobro con CoDi por tu negocio: tomo 
 async function sendCharge(chatId, order, merchant) {
   const mins = Math.round(config.pey.qrExpirationSeconds / 60);
   const head = `*${clean(merchant.name)}*\n${clean(order.concept)}\nTotal: *${money(order.total)}*`;
-  const buttons = isMock() ? [{ id: `sim:${order.code}`, title: '✅ Simular pago' }] : undefined;
+  const buttons = canSimulate(order) ? [{ id: `sim:${order.code}`, title: '✅ Simular pago' }] : undefined;
   if (order.method === 'PN') {
     return send(chatId, { text: `${head}\n\n📲 Te mandé el cobro CoDi al celular ••••${order.customer_phone_last4}. Ábrelo en la app de tu banco y autorízalo (vence en ${mins} min). Te aviso aquí cuando llegue.`, buttons });
   }
@@ -196,7 +196,7 @@ const MERCHANT_COMMANDS = {
       return send(chatId, {
         image: { buffer: dataUrlToBuffer(o.qr_image), filename: 'qr-mostrador.png' },
         text: `QR de mostrador de ${clean(m.name)}: el cliente escanea y escribe el monto. No vence y te aviso aquí cada pago.\nVersión para imprimir: escribe *panel* → "QR de mostrador".`,
-        buttons: isMock() ? [{ id: `sim:${o.code}`, title: '✅ Simular $50' }] : undefined,
+        buttons: canSimulate(o) ? [{ id: `sim:${o.code}`, title: '✅ Simular $50' }] : undefined,
       });
     } catch (e) { return send(chatId, friendlyError(e)); }
   },
@@ -308,7 +308,7 @@ async function handleButton(evt) {
   }
 
   let match = buttonId.match(/^sim:(.+)$/);
-  if (match) { const o = O.getOrderByCode(match[1]); if (o && isMock()) simulatePayment(o); return; }
+  if (match) { const o = O.getOrderByCode(match[1]); if (o && canSimulate(o)) simulatePayment(o); return; }
 
   match = buttonId.match(/^ful:([\w-]+):(PREPARING|READY|DELIVERED)$/);
   if (match) {

@@ -31,10 +31,11 @@ export function handleEvent(webhookId, evt) {
   }
 
   let result;
+  let order = null;
   switch (evt.type) {
     case 'codi.qr.payment_received':
     case 'codi.pn.payment_received': {
-      const order = findOrderForPayment(evt);
+      order = findOrderForPayment(evt);
       if (!order) { result = { ok: false, reason: 'order_not_found' }; break; }
       result = applyPayment(order, { transactionId: evt.transactionId, amount: evt.amount, datePaid: evt.datePaid });
       break;
@@ -48,7 +49,7 @@ export function handleEvent(webhookId, evt) {
       // Pey hoy solo documenta eventos de pago recibido. Si en el futuro manda rechazos, cancelaciones o vencimientos
       // (p. ej. el cliente rechaza el cobro push en su app), los aplicamos de forma defensiva al pedido correspondiente.
       if (/reject|declin|fail|cancel|expir/i.test(String(evt.type || ''))) {
-        const order = findOrderForPayment(evt);
+        order = findOrderForPayment(evt);
         result = order ? markFailed(order, evt.type) : { ok: false, reason: 'order_not_found' };
         break;
       }
@@ -64,15 +65,29 @@ export function handleEvent(webhookId, evt) {
   }
 
   if (webhookId) {
-    db.prepare('INSERT OR IGNORE INTO webhook_events (webhook_id, type, payload, result) VALUES (?, ?, ?, ?)')
-      .run(webhookId, evt.type || null, JSON.stringify(evt), JSON.stringify(result));
+    db.prepare('INSERT OR IGNORE INTO webhook_events (webhook_id, type, payload, result, merchant_id, order_code) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(webhookId, evt.type || null, JSON.stringify(evt), JSON.stringify(result), order?.merchant_id ?? null, order?.code ?? null);
   }
   return result;
 }
 
 /** Solo modo demo: genera el mismo evento que mandaría Pey al pagarse el cobro. */
+export function canSimulate(order) {
+  if (isMock()) return true;
+  // Demo pública con Pey real: solo la tienda demo puede simular el webhook (para el jurado).
+  if (!config.demo.enabled || !config.demo.simulation) return false;
+  return getDb().prepare('SELECT slug FROM merchants WHERE id = ?').get(order.merchant_id)?.slug === config.demo.slug;
+}
+
+/** Eventos de Pey de un comercio, para el registro en vivo del panel. */
+export function recentEvents(merchantId, limit = 15) {
+  return getDb().prepare(`SELECT webhook_id, type, result, order_code, received_at FROM webhook_events
+    WHERE merchant_id = ? ORDER BY received_at DESC, rowid DESC LIMIT ?`).all(merchantId, limit)
+    .map((e) => ({ ...e, result: JSON.parse(e.result || '{}'), simulated: String(e.webhook_id).startsWith('sim_') }));
+}
+
 export function simulatePayment(order, amount) {
-  if (!isMock()) throw new Error('La simulación solo existe en modo demo');
+  if (!canSimulate(order)) throw new Error('La simulación no está permitida para este cobro');
   const value = round2(amount ?? (order.kind === 'STATIC' ? 50 : order.total - order.amount_paid));
   return handleEvent(`sim_${crypto.randomUUID()}`, {
     type: order.method === 'PN' ? 'codi.pn.payment_received' : 'codi.qr.payment_received',

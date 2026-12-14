@@ -11,6 +11,14 @@ export const config = {
   isProduction: env.NODE_ENV === 'production',
   trustProxy: env.TRUST_PROXY === '1',
 
+  // Demo pública para el jurado: /demo abre la tienda demo y su panel en solo lectura.
+  // DEMO_SIMULATION=1 permite "simular el webhook de pago" SOLO para la tienda demo (aunque Pey esté en modo real).
+  demo: {
+    enabled: env.DEMO_PUBLIC === '1',
+    slug: env.DEMO_STORE_SLUG || 'tacos-don-luis',
+    simulation: env.DEMO_SIMULATION === '1',
+  },
+
   limits: {
     // Comercios no verificados: tope por cobro y por día (mitiga tiendas fraudulentas).
     unverifiedMaxOrder: Number(env.UNVERIFIED_MAX_ORDER || 5000),

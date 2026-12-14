@@ -5,7 +5,7 @@ import { config, isMock } from './config.js';
 import * as M from './merchants.js';
 import * as O from './orders.js';
 import { parseCatalog } from './ai.js';
-import { verify, handleEvent, simulatePayment, SignatureError } from './webhooks.js';
+import { verify, handleEvent, simulatePayment, canSimulate, recentEvents, SignatureError } from './webhooks.js';
 import { PeyError } from './pey.js';
 import { hmac } from './crypto.js';
 import { bus } from './events.js';
@@ -77,6 +77,19 @@ export function createApp({ whatsapp } = {}) {
   app.get('/health', (_req, res) => res.json({ ok: true, mock: isMock() }));
   app.get('/', (_req, res) => res.send(V.homePage(onboardingLinks())));
   app.get('/privacidad', (_req, res) => res.send(V.privacyPage()));
+
+  // ---------- Demo pública para el jurado ----------
+  app.get('/demo', (_req, res) => {
+    const m = config.demo.enabled && M.getMerchantBySlug(config.demo.slug);
+    if (!m) return res.status(404).send(V.messagePage('Demo no disponible', 'La demo pública no está activa en este servidor.'));
+    res.send(V.demoPage(m, { links: L.listLinks(m.id), chat: storeChatLinks(m), mock: isMock(), simulation: config.demo.simulation }));
+  });
+  app.post('/demo/panel', S.rateLimit('demo-panel', 20, 10 * MIN), (_req, res) => {
+    const m = config.demo.enabled && M.getMerchantBySlug(config.demo.slug);
+    if (!m) return res.status(404).end();
+    S.createSession(res, m.id, { readOnly: true });
+    res.redirect(303, '/panel');
+  });
 
   // ---------- Alta de comercio ----------
   app.get('/alta', (_req, res) => res.send(V.signupPage()));
@@ -198,7 +211,7 @@ export function createApp({ whatsapp } = {}) {
   app.get('/p/:code', (req, res) => {
     const o = O.getOrderByCode(req.params.code);
     if (!o) return res.status(404).send(V.messagePage('No encontrado', 'Este cobro no existe.'));
-    res.send(V.payPage(o, M.getMerchantById(o.merchant_id)));
+    res.send(V.payPage(o, M.getMerchantById(o.merchant_id), { simulate: canSimulate(o) }));
   });
 
   // ---------- Panel del comercio (sesión con cookie httpOnly + CSRF) ----------
@@ -208,9 +221,13 @@ export function createApp({ whatsapp } = {}) {
     products: M.listProducts(req.merchant.id), orders: O.listOrders(req.merchant.id), payments: O.listPayments(req.merchant.id),
     summary: M.salesSummary(req.merchant.id), storeUrl: storeUrl(req.merchant), chat: storeChatLinks(req.merchant),
     canLink: { wa: !!config.whatsapp.number, tg: !!config.telegram.botUsername }, links: L.listLinks(req.merchant.id), flash, csrf: req.csrf,
+    readOnly: req.readOnly, events: recentEvents(req.merchant.id),
   });
 
   app.get('/panel', auth, (req, res) => res.send(renderPanel(req, req.query.ok)));
+
+  // Registro en vivo de los webhooks de Pey de este comercio (el panel lo consulta cada 3 s).
+  app.get('/panel/eventos', auth, (req, res) => res.json({ events: recentEvents(req.merchant.id) }));
 
   // Vincula el chat (WhatsApp o Telegram) del comercio con un token de un solo uso.
   app.get('/panel/vincular/:canal', auth, (req, res) => {
@@ -276,9 +293,8 @@ export function createApp({ whatsapp } = {}) {
 
   // ---------- Solo modo demo: simula el webhook de Pey ----------
   app.post('/dev/simulate-payment/:code', S.rateLimit('sim', 30, MIN), (req, res) => {
-    if (!isMock()) return res.status(404).end();
     const o = O.getOrderByCode(req.params.code);
-    if (!o) return res.status(404).json({ error: 'No encontrado' });
+    if (!o || !canSimulate(o)) return res.status(404).json({ error: 'No encontrado' });
     res.json(simulatePayment(o));
   });
 

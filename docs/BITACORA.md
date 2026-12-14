@@ -68,6 +68,23 @@
 
 **Pendiente**: conectar Pey y WhatsApp reales, desplegar, grabar video y registrar en pey.build.
 
+## 2026-12-14 · Segunda premisa: el cobro de principio a fin
+
+**Premisa:** API key con la cuenta que recibe los pagos → cobro CoDi con la API → responder al webhook de pago recibido. Entrega: una demo que pueda abrir el jurado y un video de hasta 3 minutos.
+
+**Decisiones**
+
+1. **Página `/demo` para el jurado** con tienda, link de anticipo y panel en **solo lectura** (sesiones `read_only`: se permite cobrar y mover pedidos, no modificar la tienda).
+2. **Registro en vivo de webhooks de Pey en el panel**: cada evento se guarda con su comercio y pedido; el panel lo consulta cada 3 s y se actualiza al llegar un pago. Es la prueba visual del paso 3 para el video.
+3. **Simulación acotada**: en modo real, "Simular webhook de pago" solo existe para la tienda demo (`DEMO_SIMULATION=1`) y pasa por el mismo `handleEvent` que el webhook firmado.
+4. **Tienda demo con la cuenta de la API key** (`seed -- --cuenta-de-la-llave`): sin `bankAccountId`, el pago de $1 del video llega a la cuenta vinculada en el portal.
+5. **Cambio del SPEI del 14 de diciembre** (celular, cuatro pasos, pantalla de verificación): la página de pago muestra beneficiario, referencia y concepto para verificar; la justificación se actualizó.
+6. **Despliegue reproducible**: `deploy/setup-droplet.sh` con Node 22, Caddy (HTTPS automático) y systemd endurecido.
+
+**Hecho**: 33 pruebas; `PUESTA-EN-MARCHA.md` y `VIDEO.md`.
+
+**Pendiente (Luis)**: API key real, `pey:probe`, desplegar, grabar el video y entregar en pey.build. Git al final.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._

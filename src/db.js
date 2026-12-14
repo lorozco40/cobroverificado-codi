@@ -111,6 +111,8 @@ function migrate(d) {
       type TEXT,
       payload TEXT NOT NULL,
       result TEXT,
+      merchant_id INTEGER,              -- para mostrar al comercio sus eventos en vivo
+      order_code TEXT,
       received_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -134,6 +136,7 @@ function migrate(d) {
       id_hash TEXT PRIMARY KEY,
       merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
       csrf TEXT NOT NULL,
+      read_only INTEGER NOT NULL DEFAULT 0, -- sesiones de la demo pública del jurado
       expires_at TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );

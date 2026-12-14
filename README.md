@@ -10,6 +10,7 @@ El pequeño negocio vende por WhatsApp y cobra con "mándame tu captura". CobraY
 - 🔗 **Links de pago** reutilizables para anticipos, reservas, boletos o clases: cada persona recibe su cobro y queda registrado quién pagó.
 - 🛒 **Tienda web** con checkout CoDi y 🧾 **QR de mostrador** imprimible.
 - 📊 **Panel** con pagos, pedidos (preparando → listo → entregado) y links.
+- 🔎 **Listo para el nuevo SPEI (14 de diciembre de 2026)**: la página de pago muestra beneficiario, referencia y concepto para que el cliente verifique antes de autorizar.
 - 🔒 **Seguro por diseño**: webhooks firmados e idempotentes, pagos parciales y dobles detectados, datos cifrados, acceso con códigos de un solo uso y antifraude ([detalle](docs/SEGURIDAD.md)).
 
 El dinero llega **directo a la CLABE del comercio** (cada cobro lleva su `bankAccountId`). CobraYa nunca toca los fondos.
@@ -22,9 +23,21 @@ El dinero llega **directo a la CLABE del comercio** (cada cobro lleva su `bankAc
 |---|---|---|
 | ![Link de pago](docs/img/link-pago.png) | ![Panel](docs/img/panel.png) | ![QR](docs/img/qr-mostrador.png) |
 
-> 📄 [Justificación y competencia](docs/JUSTIFICACION.md) · [Idea y pitch](docs/IDEA.md) · [Caso de negocio](docs/CASO-NEGOCIO.md) · [Arquitectura](docs/ARQUITECTURA.md) · [Seguridad](docs/SEGURIDAD.md) · [Plan y entrega](docs/PLAN-20H.md) · [Guion de demo](docs/DEMO.md) · [Bitácora](docs/BITACORA.md)
+> 📄 [Puesta en marcha (cobro de principio a fin)](docs/PUESTA-EN-MARCHA.md) · [Guion del video](docs/VIDEO.md) · [Justificación y competencia](docs/JUSTIFICACION.md) · [Idea y pitch](docs/IDEA.md) · [Caso de negocio](docs/CASO-NEGOCIO.md) · [Arquitectura](docs/ARQUITECTURA.md) · [Seguridad](docs/SEGURIDAD.md) · [Plan y entrega](docs/PLAN-20H.md) · [Guion de demo](docs/DEMO.md) · [Bitácora](docs/BITACORA.md)
 
 ---
+
+## Para el jurado
+
+- **Demo pública:** `https://<dominio>/demo`. Incluye la tienda, un link de anticipo y el panel del comercio en solo lectura con los **webhooks de Pey en vivo**.
+- **Cómo probar el cobro completo:**
+  1. En la tienda demo agrega "Taco de prueba ($1)" y toca Pagar.
+  2. Escanea el QR CoDi real (generado con `POST /codi/qr`) desde tu app bancaria. Si no quieres pagar, usa "Simular webhook de pago".
+  3. Mira el panel: llega `codi.qr.payment_received` y el pedido pasa a **Pagado** sin intervención humana.
+- **Video (≤ 3 min):** guion en [docs/VIDEO.md](docs/VIDEO.md).
+- **Cómo se cumple la premisa** (API key → cobro → webhook): [docs/PUESTA-EN-MARCHA.md](docs/PUESTA-EN-MARCHA.md).
+
+![Demo para el jurado](docs/img/demo-jurado.png)
 
 ## Arranque rápido (modo demo, sin llaves)
 
@@ -44,7 +57,7 @@ Pey **no tiene sandbox** todavía (lo indica su documentación), así que hay tr
 
 | Nivel | Cómo | Qué valida |
 |---|---|---|
-| 1. Pruebas automáticas | `npm test` (32 pruebas) | Cobros, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
+| 1. Pruebas automáticas | `npm test` (33 pruebas) | Cobros, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
 | 2. Modo demo | `npm start` sin `PEY_API_KEY` | Flujo completo de punta a punta con pagos simulados |
 | 3. Prueba real | `npm run pey:probe` con `PEY_API_KEY` | Llamadas reales a `api.pey.mx` con un QR de **$0.01** (como recomienda Pey) y la CLABE de prueba `012180015826225713`, que se activa al instante |
 
@@ -120,7 +133,8 @@ src/
   crypto.js          AES-256-GCM para CLABE y teléfonos
   ai.js              catálogo y pedidos con LLM o reglas en español
   app.js · views.js  rutas y HTML (CSP estricta, JS en /public)
-test/                32 pruebas (node --test)
+test/                33 pruebas (node --test)
+deploy/              droplet: Node 22 + Caddy (HTTPS) + systemd
 docs/                justificación, arquitectura, seguridad, negocio, demo, bitácora
 ```
 
@@ -131,7 +145,7 @@ npm run admin -- verificar <tienda>   # quita límites de tienda nueva
 npm run admin -- reportes | reactivar <tienda> | respaldo
 ```
 
-Droplet: `npm ci --omit=dev && npx pm2 start src/server.js --name cobraya --node-args="--no-warnings"`, o con Docker: `docker build -t cobraya . && docker run -p 3000:3000 --env-file .env -v $PWD/data:/app/data cobraya`
+Droplet con HTTPS automático (Caddy + systemd): `DOMAIN=cobraya.tudominio.mx REPO=<url del repo> bash deploy/setup-droplet.sh`. También con Docker: `docker build -t cobraya . && docker run -p 3000:3000 --env-file .env -v $PWD/data:/app/data cobraya`
 
 ---
 

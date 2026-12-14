@@ -23,7 +23,9 @@ function uniqueSlug(name) {
   return slug;
 }
 
-export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON', taxId, chatId }) {
+// useKeyAccount: no registra la CLABE en Pey y deja bankAccountId vacío, así los cobros llegan a la cuenta
+// vinculada a la API key en el portal (útil para la tienda demo del dueño de la plataforma). Solo uso interno.
+export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON', taxId, chatId, useKeyAccount = false }) {
   name = String(name || '').trim().slice(0, 80);
   ownerName = String(ownerName || name).trim().slice(0, 120);
   clabe = cleanClabe(clabe);
@@ -35,7 +37,7 @@ export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON'
   if (!['PERSON', 'BUSINESS'].includes(entity)) entity = 'PERSON';
 
   // La cuenta se registra en Pey a nombre del comercio: el dinero cae directo en su CLABE.
-  const account = await pey.registerBankAccount({ alias: name, name: ownerName, clabe, entity, taxId });
+  const account = useKeyAccount ? { id: null, codiStatus: 'ACTIVE' } : await pey.registerBankAccount({ alias: name, name: ownerName, clabe, entity, taxId });
 
   const db = getDb();
   const slug = uniqueSlug(name);

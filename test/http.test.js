@@ -127,3 +127,40 @@ test('webhook de WhatsApp: verificación, firma y deduplicación', async () => {
     assert.equal(getDb().prepare("SELECT COUNT(*) n FROM webhook_events WHERE webhook_id = 'wa:dup1'").get().n, 1);
   } finally { srv.close(); }
 });
+
+test('demo del jurado: panel solo lectura, eventos en vivo y simulación solo en la tienda demo', async () => {
+  (await import('../src/orders.js')).expireOrders(new Date(Date.now() + 3_600_000));
+  const O = await import('../src/orders.js');
+  const demo = await M.createMerchant({ name: 'Tienda Demo Jurado', ownerName: 'Luis Orozco', clabe: config.pey.testClabe, useKeyAccount: true });
+  const other = await M.createMerchant({ name: 'Otra Tienda Real', ownerName: 'Eva', clabe: config.pey.testClabe });
+  assert.equal(demo.bank_account_id, null); // cobra a la cuenta vinculada a la API key
+  Object.assign(config.demo, { enabled: true, slug: demo.slug, simulation: true });
+  config.pey.apiKey = 'clave-real-ficticia'; // simula modo real: Pey no se llama porque solo usamos órdenes ya creadas
+  try {
+    assert.equal((await fetch(base + '/demo')).status, 200);
+    const r = await post('/demo/panel', {});
+    const cookie = r.headers.get('set-cookie').split(';')[0];
+    const html = await (await fetch(base + '/panel', { headers: { cookie } })).text();
+    assert.match(html, /Demo pública/);
+    const csrf = html.match(/name="_csrf" value="([^"]+)"/)[1];
+    // Solo lectura: no puede cambiar la tienda
+    assert.equal((await post('/panel/abierto', { _csrf: csrf, open: '0' }, { cookie })).status, 403);
+
+    config.pey.apiKey = '';
+    const od = await O.createOrder({ merchantId: demo.id, amount: 1 });
+    const oo = await O.createOrder({ merchantId: other.id, amount: 1 });
+    config.pey.apiKey = 'clave-real-ficticia';
+    // En modo real solo la tienda demo puede simular
+    assert.equal((await fetch(base + `/dev/simulate-payment/${oo.code}`, { method: 'POST' })).status, 404);
+    assert.equal((await fetch(base + `/dev/simulate-payment/${od.code}`, { method: 'POST' })).status, 200);
+    const { events } = await (await fetch(base + '/panel/eventos', { headers: { cookie } })).json();
+    assert.equal(events[0].type, 'codi.qr.payment_received');
+    assert.equal(events[0].order_code, od.code);
+    assert.equal(events[0].result.status, 'PAID');
+    // La página de pago muestra el beneficiario para verificar (SPEI, 14 de diciembre)
+    assert.match(await (await fetch(base + `/p/${oo.code}`)).text(), /Beneficiario: <b>Eva<\/b>/);
+  } finally {
+    config.pey.apiKey = '';
+    Object.assign(config.demo, { enabled: false, simulation: false });
+  }
+});
