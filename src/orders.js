@@ -114,7 +114,7 @@ export async function createOrder({ merchantId, items, amount, concept, method =
       customer_phone_enc, customer_phone_last4, customer_key, expires_at, balance_amount, parent_code)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(code, merchantId, kind, JSON.stringify(lines), total, finalConcept, channel, method, customerChatId ? String(customerChatId) : null,
-      phone ? encrypt(phone) : null, phone ? phone.slice(-4) : null, customerKey, expiresAt, balance, parentCode || null);
+      phone ? encrypt(phone, merchantId) : null, phone ? phone.slice(-4) : null, customerKey, expiresAt, balance, parentCode || null);
   const orderId = Number(info.lastInsertRowid);
   const numRef = String(orderId % 10_000_000); // Pey: numRef de 1 a 7 dígitos
 
@@ -180,7 +180,7 @@ export async function sendPushForOrder(order, phone) {
   });
   // Conservamos el QR por si el comprador prefiere escanearlo; el webhook se concilia por orderCode o numRef.
   db().prepare("UPDATE orders SET method = 'PN', customer_phone_enc = ?, customer_phone_last4 = ?, customer_key = COALESCE(customer_key, ?) WHERE id = ?")
-    .run(encrypt(phone), phone.slice(-4), phoneKey, o.id);
+    .run(encrypt(phone, o.merchant_id), phone.slice(-4), phoneKey, o.id);
   return { pushId: res.id, order: getOrderById(o.id) };
 }
 
@@ -227,6 +227,20 @@ export function publicOrder(o) {
 }
 
 /**
+ * Aislamiento entre comercios: un pago que Pey depositó en la cuenta de un comercio nunca marca
+ * como pagado el pedido de otro (aunque el metadata traiga su código). Si el pedido usa la cuenta
+ * de la propia API key (sin bankAccountId), no hay con qué comparar y se acepta.
+ */
+export function belongsToAccount(order, evt) {
+  if (!evt.bankAccountId) return true;
+  const m = getMerchantById(order.merchant_id);
+  if (!m?.bank_account_id) return true;
+  if (m.bank_account_id === evt.bankAccountId) return true;
+  bus.emit('security.tenant_mismatch', { orderCode: order.code, merchantId: order.merchant_id, bankAccountId: evt.bankAccountId });
+  return false;
+}
+
+/**
  * Busca el pedido de un evento de pago de Pey.
  * Orden: metadata.orderCode (incluye externalMetadata) → id del QR → numRef + cuenta.
  */
@@ -235,11 +249,11 @@ export function findOrderForPayment(evt) {
   const code = meta.orderCode || meta.externalMetadata?.orderCode;
   if (code) {
     const o = getOrderByCode(code);
-    if (o) return o;
+    if (o) return belongsToAccount(o, evt) ? o : null;
   }
   if (evt.codiQrId) {
     const o = db().prepare('SELECT * FROM orders WHERE pey_id = ?').get(evt.codiQrId);
-    if (o) return o;
+    if (o) return belongsToAccount(o, evt) ? o : null;
   }
   if (evt.numRef) {
     return db().prepare(`SELECT o.* FROM orders o JOIN merchants m ON m.id = o.merchant_id

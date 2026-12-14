@@ -213,6 +213,18 @@ function migrate(d) {
       UNIQUE (merchant_id, reporter_key)
     );
   `);
+  d.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      merchant_id INTEGER,            -- sin llave foránea: la evidencia sobrevive a la baja del comercio
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT,
+      ip_hash TEXT,
+      prev_hash TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_merchant ON audit_log(merchant_id, id);`);
   // Columnas agregadas después del MVP (idempotente en bases existentes).
   const have = new Set(d.prepare('PRAGMA table_info(orders)').all().map((c) => c.name));
   for (const [col, type] of [['balance_amount', 'REAL'], ['balance_code', 'TEXT'], ['parent_code', 'TEXT']]) {

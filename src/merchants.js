@@ -43,8 +43,11 @@ export async function createMerchant({ name, ownerName, clabe, entity = 'PERSON'
   const slug = uniqueSlug(name);
   const info = db.prepare(`INSERT INTO merchants (slug, name, owner_name, clabe_enc, clabe_last4, entity, tax_id, bank_account_id, codi_status, chat_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(slug, name, ownerName, encrypt(clabe), clabe.slice(-4), entity, taxId, account.id || null, account.codiStatus || 'PENDING', chatId ? String(chatId) : null);
-  return getMerchantById(Number(info.lastInsertRowid));
+    .run(slug, name, ownerName, 'pendiente', clabe.slice(-4), entity, taxId, account.id || null, account.codiStatus || 'PENDING', chatId ? String(chatId) : null);
+  const id = Number(info.lastInsertRowid);
+  // La CLABE se cifra con la llave propia del comercio (necesita su id).
+  db.prepare('UPDATE merchants SET clabe_enc = ? WHERE id = ?').run(encrypt(clabe, id), id);
+  return getMerchantById(id);
 }
 
 export const getMerchantById = (id) => getDb().prepare('SELECT * FROM merchants WHERE id = ?').get(id);
