@@ -12,6 +12,7 @@ import { bus } from './events.js';
 import * as S from './security.js';
 import * as V from './views.js';
 import * as L from './paymentLinks.js';
+import * as T from './tickets.js';
 import { getDb } from './db.js';
 import { storeUrl, storeChatLinks, linkChatUrls, onboardingLinks } from './links.js';
 import { handle as handleChat, hasChannel } from './engine.js';
@@ -82,7 +83,7 @@ export function createApp({ whatsapp } = {}) {
   app.get('/demo', (_req, res) => {
     const m = config.demo.enabled && M.getMerchantBySlug(config.demo.slug);
     if (!m) return res.status(404).send(V.messagePage('Demo no disponible', 'La demo pública no está activa en este servidor.'));
-    res.send(V.demoPage(m, { links: L.listLinks(m.id), chat: storeChatLinks(m), mock: isMock(), simulation: config.demo.simulation }));
+    res.send(V.demoPage(m, { links: L.listLinks(m.id), shows: T.listEvents(m.id), chat: storeChatLinks(m), mock: isMock(), simulation: config.demo.simulation }));
   });
   app.post('/demo/panel', S.rateLimit('demo-panel', 20, 10 * MIN), (_req, res) => {
     const m = config.demo.enabled && M.getMerchantBySlug(config.demo.slug);
@@ -160,6 +161,45 @@ export function createApp({ whatsapp } = {}) {
     res.send(V.reportPage(m, { done: true }));
   });
 
+  // ---------- Eventos: la entrada se habilita al recibir el pago ----------
+  app.get('/e/:code', (req, res) => {
+    const ev = T.getEventByCode(req.params.code);
+    if (!ev || !ev.active) return res.status(404).send(V.messagePage('Evento no disponible', 'Este evento ya no está a la venta.'));
+    const m = M.getMerchantById(ev.merchant_id);
+    res.send(V.eventPage(ev, m, { stats: T.eventStats(ev.id), blocked: M.cannotSell(m) }));
+  });
+  app.post('/e/:code', S.rateLimit('tickets-buy', 10, MIN), async (req, res) => {
+    const ev = T.getEventByCode(req.params.code);
+    if (!ev) return res.status(404).send(V.messagePage('Evento no disponible', 'Este evento ya no está a la venta.'));
+    const m = M.getMerchantById(ev.merchant_id);
+    try {
+      const order = await T.buyTickets(req.params.code, { qty: req.body.qty, holderName: req.body.holderName, method: req.body.method, phone: req.body.phone, customerId: req.ip });
+      res.redirect(303, `/p/${order.code}`);
+    } catch (e) {
+      res.status(400).send(V.eventPage(ev, m, { stats: T.eventStats(ev.id), error: errMessage(e), values: req.body }));
+    }
+  });
+
+  // Boleto: público con su token secreto (va dentro del QR).
+  app.get('/boleto/:token', async (req, res) => {
+    const t = T.getTicket(req.params.token);
+    if (!t) return res.status(404).send(V.messagePage('Boleto no encontrado', 'Revisa el link de tu boleto.'));
+    const ev = T.getEventById(t.event_id);
+    res.send(V.ticketPage(t, ev, M.getMerchantById(ev.merchant_id), { qr: await T.ticketQr(t.token), of: O.getOrderById(t.order_id).qty }));
+  });
+
+  // Puerta: link secreto por evento para el personal; escanea con la cámara del celular.
+  app.get('/puerta/:door', (req, res) => {
+    const ev = T.getEventByDoorToken(req.params.door);
+    if (!ev) return res.status(404).send(V.messagePage('Puerta no encontrada', 'Pide al organizador el link de la puerta.'));
+    res.send(V.doorPage(ev, { stats: T.eventStats(ev.id), door: req.params.door }));
+  });
+  app.post('/api/puerta/:door/checkin', S.rateLimit('checkin', 120, MIN), (req, res) => {
+    const ev = T.getEventByDoorToken(req.params.door);
+    if (!ev) return res.status(401).json({ error: 'Puerta inválida' });
+    res.json({ ...T.checkIn(ev.id, req.body.code), stats: T.eventStats(ev.id) });
+  });
+
   // ---------- Links de pago (un solo cobro, reutilizable) ----------
   app.get('/l/:code', (req, res) => {
     const link = L.getLinkByCode(req.params.code);
@@ -208,10 +248,11 @@ export function createApp({ whatsapp } = {}) {
     }
   });
 
-  app.get('/p/:code', (req, res) => {
+  app.get('/p/:code', async (req, res) => {
     const o = O.getOrderByCode(req.params.code);
     if (!o) return res.status(404).send(V.messagePage('No encontrado', 'Este cobro no existe.'));
-    res.send(V.payPage(o, M.getMerchantById(o.merchant_id), { simulate: canSimulate(o) }));
+    const tickets = o.event_id ? await Promise.all(T.ticketsForOrder(o.id).map(async (t) => ({ ...t, qr: await T.ticketQr(t.token) }))) : [];
+    res.send(V.payPage(o, M.getMerchantById(o.merchant_id), { simulate: canSimulate(o), tickets, event: o.event_id ? T.getEventById(o.event_id) : null }));
   });
 
   // ---------- Panel del comercio (sesión con cookie httpOnly + CSRF) ----------
@@ -221,7 +262,7 @@ export function createApp({ whatsapp } = {}) {
     products: M.listProducts(req.merchant.id), orders: O.listOrders(req.merchant.id), payments: O.listPayments(req.merchant.id),
     summary: M.salesSummary(req.merchant.id), storeUrl: storeUrl(req.merchant), chat: storeChatLinks(req.merchant),
     canLink: { wa: !!config.whatsapp.number, tg: !!config.telegram.botUsername }, links: L.listLinks(req.merchant.id), flash, csrf: req.csrf,
-    readOnly: req.readOnly, events: recentEvents(req.merchant.id),
+    readOnly: req.readOnly, events: recentEvents(req.merchant.id), shows: T.listEvents(req.merchant.id),
   });
 
   app.get('/panel', auth, (req, res) => res.send(renderPanel(req, req.query.ok)));
@@ -235,6 +276,11 @@ export function createApp({ whatsapp } = {}) {
     if (!url) return back(res, 'Ese canal no está configurado');
     res.redirect(303, url);
   });
+
+  app.post('/panel/eventos', auth, (req, res) => {
+    try { T.createEvent(req.merchant.id, req.body); back(res, 'Evento creado: comparte su página y el link de la puerta con tu personal'); } catch (e) { back(res, errMessage(e)); }
+  });
+  app.post('/panel/eventos/:id/borrar', auth, (req, res) => { T.deactivateEvent(req.merchant.id, Number(req.params.id)); back(res, 'Evento cerrado'); });
 
   app.post('/panel/links', auth, (req, res) => {
     try { L.createLink(req.merchant.id, { title: req.body.title, amount: req.body.amount }); back(res, 'Link de pago creado: compártelo por WhatsApp o redes'); } catch (e) { back(res, errMessage(e)); }

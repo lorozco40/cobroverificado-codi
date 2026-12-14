@@ -99,7 +99,7 @@ ${error ? `<p class="err">${h(error)}</p>` : ''}
 export function loginPage({ step = 'slug', slug = '', error, notice, demoCode } = {}) {
   const body = step === 'slug'
     ? `<form method="post" action="/entrar"><label>Nombre de tu tienda (como aparece en tu link)</label>
-       <input name="slug" required value="${h(slug)}" placeholder="tacos-don-luis"><button class="btn">Enviarme un código</button></form>
+       <input name="slug" required value="${h(slug)}" placeholder="casa-don-luis"><button class="btn">Enviarme un código</button></form>
        <p class="muted small">Te mandamos un código de 6 dígitos a tu chat de Telegram. También puedes escribir <b>/panel</b> en el bot para recibir un link de acceso directo.</p>`
     : `<form method="post" action="/entrar/codigo"><input type="hidden" name="slug" value="${h(slug)}">
        <label>Código de 6 dígitos</label><input name="code" required inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus>
@@ -131,13 +131,13 @@ ${codiGuide}
 <p class="muted small" style="text-align:center"><a href="/t/${h(merchant.slug)}/reportar">¿Algo raro con esta tienda? Repórtala</a></p>`, { scripts: ['store.js'] });
 }
 
-export function payPage(order, merchant, { simulate = isMock() } = {}) {
+export function payPage(order, merchant, { simulate = isMock(), tickets = [], event = null } = {}) {
   const items = JSON.parse(order.items_json || '[]');
   const lines = items.map((l) => `<tr><td>${l.qty} × ${h(l.name)}</td><td style="text-align:right">${money(l.subtotal)}</td></tr>`).join('');
   const isStatic = order.kind === 'STATIC';
   const remaining = Math.max(0, order.total - order.amount_paid);
   return layout(`Pago ${merchant.name}`, `
-<div class="card qr" id="order" data-code="${h(order.code)}" data-status="${h(order.status)}" data-expires="${h(order.expires_at || '')}" data-static="${isStatic ? 1 : 0}">
+<div class="card qr" id="order" data-code="${h(order.code)}" data-status="${h(order.status)}" data-expires="${h(order.expires_at || '')}" data-static="${isStatic ? 1 : 0}" data-ticket="${event ? 1 : 0}">
  <h1>${h(merchant.name)}</h1>
  ${isStatic ? '<p class="muted">Escribe el monto en tu app al pagar</p>' : `<div class="total" style="justify-content:center"><span>${money(order.total)}</span></div>`}
  <p class="muted">${h(order.concept)}</p>
@@ -149,6 +149,7 @@ export function payPage(order, merchant, { simulate = isMock() } = {}) {
    Beneficiario: <b>${h(merchant.owner_name)}</b>${order.num_ref ? `<br>Referencia: <b>${h(order.num_ref)}</b>` : ''}<br>Concepto: <b>${h(order.concept)}</b>${isStatic ? '' : `<br>Monto: <b>${money(order.total - order.amount_paid)}</b>`}<br>
    <span class="muted">Si el nombre no coincide, no pagues.</span></p>
   <p id="partial" class="err" ${order.status === 'PARTIAL' ? '' : 'hidden'}>Recibimos ${money(order.amount_paid)}. Faltan <b id="remaining">${money(remaining)}</b>.</p>
+  ${event ? '<p class="small">🎟️ Tu boleto se emite <b>en cuanto Pey confirme el pago</b>. No cierres esta página.</p>' : ''}
   ${isStatic ? '' : `<p class="muted">Esperando confirmación… <span id="timer"></span></p>
   <button class="btn alt" id="check">Ya pagué</button> <span id="checkMsg" class="muted small"></span>`}
   ${simulate ? ' <button class="btn alt" id="sim">Simular webhook de pago (demo)</button>' : ''}
@@ -157,6 +158,10 @@ export function payPage(order, merchant, { simulate = isMock() } = {}) {
   <p class="ok" style="font-size:24px">✅ ¡Pago recibido!</p>
   <p>Comprobante #${h(order.code)}<br><span class="muted small" id="paidAt">${h(localTime(order.paid_at))}</span></p>
   <p class="muted small">Guarda o toma captura de esta pantalla.</p>
+  ${tickets.length ? `<h2 style="margin-top:18px">🎟️ ${tickets.length === 1 ? 'Tu boleto' : 'Tus boletos'} para ${h(event.title)}</h2>
+   <p class="muted small">Muestra el QR en la entrada. Cada boleto sirve una sola vez.</p>
+   ${tickets.map((t) => `<div style="margin:12px 0"><img alt="QR del boleto ${t.seq}" src="${t.qr}" style="width:220px"><br>
+     <b>${h(t.holder_name)}</b> · boleto ${t.seq} de ${tickets.length}<br><a href="/boleto/${h(t.token)}">Abrir boleto</a></div>`).join('')}` : ''}
   ${order.kind === 'ORDER' ? `<p>Estado del pedido: <span class="badge ${h(order.fulfillment)}" id="fulfillment">${h(FULFILL_ES[order.fulfillment])}</span></p>` : ''}
  </div>
  <div id="expired" ${order.status === 'EXPIRED' ? '' : 'hidden'}><p class="err">Este cobro venció.</p><a class="btn" href="/t/${h(merchant.slug)}">Hacer un pedido nuevo</a></div>
@@ -187,7 +192,7 @@ function chatBox(merchant, canLink) {
    ${canLink.wa ? '<a class="btn sm" href="/panel/vincular/wa" target="_blank" rel="noopener">💬 Vincular WhatsApp</a> ' : ''}${canLink.tg ? '<a class="btn alt sm" href="/panel/vincular/tg" target="_blank" rel="noopener">Telegram</a>' : ''}</p>`;
 }
 
-export function panelPage(merchant, { products, orders, payments, summary, storeUrl, chat = {}, canLink = {}, links = [], flash, csrf, readOnly = false, events = [] }) {
+export function panelPage(merchant, { products, orders, payments, summary, storeUrl, chat = {}, canLink = {}, links = [], flash, csrf, readOnly = false, events = [], shows = [] }) {
   const f = csrfField(csrf);
   const prodRows = products.map((p) => `<tr><td>${h(p.name)}</td>
    <td><form method="post" action="/panel/productos/${p.id}/precio" style="display:flex;gap:6px;align-items:center;margin:0">${f}
@@ -223,6 +228,20 @@ ${readOnly ? '' : chatBox(merchant, canLink)}
 <div class="card" id="events" data-last="${h(events[0]?.webhook_id || '')}"><h2>📡 Webhooks de Pey en vivo</h2>
  <p class="muted small">Cada pago que confirma Pey llega aquí firmado (Standard Webhooks) y marca el pedido como pagado sin intervención humana.</p>
  <table id="eventsTable">${eventRows(events)}</table></div>
+<div class="card"><h2>🎟️ Eventos</h2>
+ <p class="muted small">Vende boletos con CoDi: el boleto (con su QR) se emite solo cuando Pey confirma el pago, y en la puerta se valida una sola vez.</p>
+ <table>${shows.map((e) => `<tr><td><b>${h(e.title)}</b><br><span class="small muted">${h(e.venue || '')}${e.starts_at ? ` · ${h(localTime(e.starts_at))}` : ''}</span><br>
+   <a class="small" href="/e/${h(e.code)}" target="_blank">Página de venta</a> · <a class="small" href="/puerta/${h(e.door_token)}" target="_blank">Escáner de puerta</a></td>
+   <td>${money(e.price)}</td><td class="small">Vendidos <b>${e.stats.sold}</b>/${e.stats.capacity}<br>Apartados ${e.stats.held}<br>Entraron <b>${e.stats.used}</b></td>
+   <td>${readOnly ? '' : `<form method="post" action="/panel/eventos/${e.id}/borrar" class="inline">${f}<button class="btn danger sm">Cerrar</button></form>`}</td></tr>`).join('') || '<tr><td class="muted">Aún no tienes eventos</td></tr>'}</table>
+ ${readOnly ? '' : `<form method="post" action="/panel/eventos" style="margin-top:10px">${f}
+  <div class="row"><div><label>Evento</label><input name="title" maxlength="60" required placeholder="Posada Tech CDMX"></div>
+   <div><label>Lugar</label><input name="venue" maxlength="80" placeholder="Roma Norte, CDMX"></div></div>
+  <div class="row"><div><label>Fecha y hora</label><input name="startsAt" type="datetime-local"></div>
+   <div><label>Precio</label><input name="price" type="number" step="0.01" min="1" required></div>
+   <div><label>Cupo</label><input name="capacity" type="number" min="1" required value="100"></div></div>
+  <button class="btn">Crear evento</button></form>`}
+ <p class="muted small">El link del escáner es secreto: compártelo solo con quien esté en la puerta.</p></div>
 <div class="card"><h2>Comparte tu tienda</h2>
  <label>Link de tu tienda</label><code class="box">${h(storeUrl)}</code>
  ${chat.wa ? `<label>Pedidos por WhatsApp (tu bot vendedor)</label><code class="box">${h(chat.wa)}</code>` : ''}
@@ -271,24 +290,78 @@ ${products.length ? `<p class="muted">La IA entendió esto. Corrige nombres o pr
 </div>`, { nav: '<a href="/panel">Mi panel</a>' });
 }
 
-export function demoPage(m, { links = [], chat = {}, mock, simulation }) {
+export function demoPage(m, { links = [], shows = [], chat = {}, mock, simulation }) {
   const link = links[0];
+  const ev = shows[0];
   return layout('Demo para el jurado', `
 <div class="card"><h1>Demo de CobraYa para el jurado</h1>
-<p>Cobro CoDi de principio a fin con la API de Pey: <b>se genera el cobro → el cliente paga desde su app bancaria → Pey manda el webhook de pago recibido → el pedido queda pagado</b> y se avisa a cliente y comercio, sin que nadie revise capturas.</p>
+<p>Cobro CoDi de principio a fin con la API de Pey: <b>se genera el cobro → se paga desde la app bancaria → Pey manda el webhook de pago recibido → el sistema reacciona solo</b>. En esta demo, el pago <b>emite el boleto de un evento</b> y la puerta lo valida una sola vez. Nadie revisa capturas.</p>
 <p class="muted small">${mock ? 'Este servidor está en modo demo: los QR son simulados.' : 'Este servidor usa la API real de Pey: los QR son cobros CoDi reales.'}
 ${simulation || mock ? ' Si no quieres pagar, usa el botón <b>"Simular webhook de pago"</b>: dispara el mismo flujo que el webhook de Pey (solo en esta tienda demo).' : ''}</p></div>
+${ev ? `<div class="grid">
+ <div class="card"><h2>1. Compra un boleto</h2><p class="muted">${h(ev.title)} · ${money(ev.price)}. El boleto aparece solo cuando llega el pago.</p><a class="btn" href="/e/${h(ev.code)}" target="_blank">Comprar boleto</a></div>
+ <div class="card"><h2>2. Pásalo por la puerta</h2><p class="muted">Abre el escáner en otro celular (o pega el código): la primera vez ✅, la segunda ⚠️ ya usado.</p><a class="btn" href="/puerta/${h(ev.door_token)}" target="_blank">Abrir escáner de puerta</a></div>
+ <div class="card"><h2>3. Mira al organizador</h2><p class="muted">Ventas, boletos emitidos, entradas y los webhooks de Pey en vivo.</p><form method="post" action="/demo/panel"><button class="btn">Abrir panel (solo lectura)</button></form></div>
+</div>` : ''}
+<h2 style="margin-top:24px">También incluido</h2>
 <div class="grid">
- <div class="card"><h2>1. Compra como cliente</h2><p class="muted">Arma un pedido y paga con QR CoDi o con un cobro a tu celular.</p><a class="btn" href="/t/${h(m.slug)}" target="_blank">Abrir tienda demo</a></div>
- <div class="card"><h2>2. Paga un anticipo</h2><p class="muted">Link de pago reutilizable: cada persona recibe su propio cobro.</p>${link ? `<a class="btn" href="/l/${h(link.code)}" target="_blank">${h(link.title)} · ${money(link.amount)}</a>` : '<span class="muted">Sin links</span>'}</div>
- <div class="card"><h2>3. Mira el panel del comercio</h2><p class="muted">Pagos, pedidos y los webhooks de Pey llegando en vivo.</p><form method="post" action="/demo/panel"><button class="btn">Abrir panel (solo lectura)</button></form></div>
+ <div class="card"><h2>Tienda con pedidos</h2><p class="muted">El checkout marca el pedido como pagado al llegar el webhook.</p><a class="btn alt" href="/t/${h(m.slug)}" target="_blank">Abrir tienda</a></div>
+ <div class="card"><h2>Anticipo con link</h2><p class="muted">Link de pago reutilizable: cada persona recibe su propio cobro.</p>${link ? `<a class="btn" href="/l/${h(link.code)}" target="_blank">${h(link.title)} · ${money(link.amount)}</a>` : '<span class="muted">Sin links</span>'}</div>
 </div>
-${chat.wa ? `<div class="card"><h2>4. Pide por WhatsApp</h2><p class="muted">El mismo flujo dentro del chat.</p><a class="btn alt" href="${h(chat.wa)}" target="_blank">💬 Abrir WhatsApp de la tienda</a></div>` : ''}
 <div class="card"><h2>Cómo verificarlo</h2><ol class="steps">
- <li>Abre la tienda en tu celular y el panel en otra pestaña.</li>
- <li>Genera un cobro: verás el QR CoDi creado con <code>POST /codi/qr</code> de Pey.</li>
- <li>Paga (o simula): en el panel aparece el evento <code>codi.qr.payment_received</code> y el pedido cambia a <b>Pagado</b> en segundos.</li></ol>
+ <li>Compra un boleto: verás el QR CoDi creado con <code>POST /codi/qr</code> de Pey y aún <b>no</b> hay boleto.</li>
+ <li>Paga (o simula): llega <code>codi.qr.payment_received</code>, el pedido pasa a <b>Pagado</b> y aparece tu boleto con su QR.</li>
+ <li>Valida el boleto en la puerta: entra una vez; si lo intentas de nuevo, aparece "ya usado".</li></ol>
  <p class="muted small">Código y documentación en el repositorio del proyecto (README, docs/PUESTA-EN-MARCHA.md).</p></div>`);
+}
+
+export function eventPage(ev, merchant, { stats, blocked, error, values = {} } = {}) {
+  const soldOut = stats.available < 1;
+  return layout(ev.title, `
+<div class="card" style="max-width:560px;margin:14px auto">
+ <p class="muted" style="margin:0">${h(merchant.name)} ${merchant.verified ? '<span class="badge ACTIVE">✔ Verificado</span>' : ''}</p>
+ <h1>🎟️ ${h(ev.title)}</h1>
+ <p>${ev.venue ? `📍 ${h(ev.venue)}<br>` : ''}${ev.starts_at ? `🗓️ ${h(localTime(ev.starts_at))}` : ''}</p>
+ <div class="stat">${money(ev.price)} <span class="muted small" style="font-weight:400">por boleto</span></div>
+ <p class="muted small">${soldOut ? 'Agotado' : `Quedan ${stats.available} lugares`}</p>
+ ${blocked ? `<p class="demo">${h(blocked)}</p>` : ''}${error ? `<p class="err">${h(error)}</p>` : ''}
+ ${soldOut ? '' : `<form method="post" action="/e/${h(ev.code)}">
+  <label>Nombre de quien asiste</label><input name="holderName" required minlength="3" maxlength="40" value="${h(values.holderName)}" autocomplete="name">
+  <div class="row"><div><label>Boletos</label><select name="qty">${[1, 2, 3, 4, 5].filter((n) => n <= stats.available).map((n) => `<option ${String(values.qty) === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   <div><label>Pago</label><select name="method" id="method"><option value="QR">QR CoDi</option><option value="PN" ${values.method === 'PN' ? 'selected' : ''}>Cobro a mi celular</option></select></div></div>
+  <div id="phoneBox" ${values.method === 'PN' ? '' : 'hidden'}><label>Celular (10 dígitos, ligado a tu app bancaria)</label><input name="phone" inputmode="numeric" maxlength="10" value="${h(values.phone)}"></div>
+  <button class="btn" ${blocked ? 'disabled' : ''}>Comprar con CoDi</button>
+ </form>`}
+ <p class="muted small">Tu boleto con código QR se emite en cuanto se confirma el pago y solo sirve una vez en la entrada.</p>
+</div>${codiGuide}`, { scripts: ['link.js'] });
+}
+
+export function ticketPage(t, ev, merchant, { qr, of }) {
+  const used = t.status === 'USED';
+  return layout(`Boleto ${ev.title}`, `
+<div class="card qr" style="max-width:460px;margin:14px auto;border:2px solid ${used ? '#a12' : 'var(--brand)'}">
+ <p class="muted" style="margin:0">${h(merchant.name)}</p>
+ <h1>🎟️ ${h(ev.title)}</h1>
+ <p>${ev.venue ? `📍 ${h(ev.venue)}<br>` : ''}${ev.starts_at ? `🗓️ ${h(localTime(ev.starts_at))}` : ''}</p>
+ <img alt="QR del boleto" src="${qr}" style="width:300px;${used ? 'opacity:.35' : ''}">
+ <p style="font-size:20px"><b>${h(t.holder_name)}</b><br><span class="muted">Boleto ${t.seq} de ${of}</span></p>
+ <p>${used ? `<span class="badge FAILED">Ya se usó · ${h(localTime(t.checked_in_at))}</span>` : '<span class="badge PAID">✔ Pagado · válido para 1 entrada</span>'}</p>
+ <p class="muted small">No compartas este QR: quien lo presente primero entra.</p>
+</div>`);
+}
+
+export function doorPage(ev, { stats, door }) {
+  return layout(`Puerta · ${ev.title}`, `
+<div class="card" id="door" data-door="${h(door)}" style="text-align:center">
+ <h1>🚪 ${h(ev.title)}</h1>
+ <p class="muted">Escanea el QR del boleto. Solo pasan boletos pagados y cada uno una sola vez.</p>
+ <video id="cam" playsinline muted style="width:100%;max-width:420px;border-radius:12px;background:#111" hidden></video>
+ <p><button class="btn" id="start">📷 Activar cámara</button></p>
+ <form id="manual" class="row" style="max-width:420px;margin:0 auto"><input id="code" placeholder="o pega/escribe el código del boleto" autocomplete="off"><button class="btn alt" style="flex:0">Validar</button></form>
+ <div id="result" hidden style="margin-top:14px;padding:22px;border-radius:14px;color:#fff;font-size:22px;font-weight:800"></div>
+ <p id="stats" class="muted" style="margin-top:14px">Entraron <b>${stats.used}</b> de ${stats.sold} boletos vendidos</p>
+ <p class="muted small" id="camHelp" hidden>Tu navegador no puede leer QR con la cámara. Usa la cámara de tu celular para abrir el boleto y presiona "Validar", o escribe el código.</p>
+</div>`, { scripts: ['door.js'] });
 }
 
 export function paymentLinkPage(link, merchant, { blocked, error, values = {} } = {}) {

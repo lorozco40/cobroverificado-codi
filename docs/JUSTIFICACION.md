@@ -4,7 +4,12 @@
 
 > "Arranca con un solo cobro. Piensa en algo que hoy se paga con una transferencia y que alguien tiene que confirmar a mano."
 
-**Nuestra respuesta:** en México millones de pequeños negocios venden por WhatsApp y cobran con **"mándame tu captura de la transferencia"**. Alguien tiene que abrir la app del banco, buscar el depósito, compararlo con el pedido y responder "ya quedó". CobraYa reemplaza ese paso manual con **un cobro CoDi que se confirma solo** y marca el pedido como pagado.
+**Nuestra respuesta (caso principal):** los **eventos chicos** (posadas, talleres, clases, conciertos, reuniones de egresados) se cobran hoy por transferencia: el organizador pide la captura, revisa su banco una por una, apunta nombres en una lista y en la puerta compara a mano. Las capturas se pueden falsificar o compartir. CobraYa reemplaza todo eso:
+
+- **Un cobro CoDi que se confirma solo:** el webhook de pago recibido de Pey **emite el boleto**.
+- **Una puerta que valida cada boleto una sola vez**, con la cámara de un celular.
+
+El mismo problema existe en cualquier venta por WhatsApp ("mándame tu captura"), y el mismo motor también lo resuelve.
 
 Cubrimos los tres ejemplos de la convocatoria con el mismo motor:
 
@@ -12,7 +17,7 @@ Cubrimos los tres ejemplos de la convocatoria con el mismo motor:
 |---|---|
 | Un checkout que marque un pedido como pagado | Tienda web y bot de WhatsApp: pedido → cobro CoDi → webhook → **PAGADO** → aviso al cliente y al comercio |
 | Confirmar una reserva cuando llega el anticipo | **Link de pago** reutilizable ("Anticipo de reserva $500"): cada persona recibe su cobro y queda registrado quién pagó |
-| Habilitar la entrada a un evento al recibir el pago | Mismo link de pago con comprobante (#código) que se muestra en la puerta (validación en el roadmap) |
+| **Habilitar la entrada a un evento al recibir el pago** (caso principal) | Página del evento → cobro CoDi → webhook → **boleto con QR** → escáner de puerta que lo valida **una sola vez** |
 
 ## El problema, con datos
 
@@ -59,12 +64,13 @@ Desde el 14 de diciembre de 2026 entran en vigor las Circulares 9/2026 y 10/2026
 | **Apps bancarias con CoDi** (BBVA y otras) | El comercio genera un QR CoDi desde su app | Manual, un banco a la vez, sin pedidos ni avisos al cliente |
 | **Pey** (API CoDi) | Infraestructura CoDi para integrarla en tu negocio; software para restaurantes | Es infraestructura para quien programa; CobraYa es el producto listo para quien no programa (y usa Pey por dentro) |
 | **Chatbots de pedidos por WhatsApp** (Chat2Order, Aurora Inbox, Whatbot, Chakra y otros) | Toman pedidos y comparten un link de pago | Cobran con link de tarjeta o confirman a mano; no usan CoDi con confirmación automática y sin comisión |
+| **Boleteras** (grandes plataformas de boletos) | Venta de boletos con tarjeta y control de acceso | Cobran cargo por servicio y comisión de tarjeta; están pensadas para eventos grandes, no para la posada de 50 personas que hoy se cobra por transferencia |
 
 **Diferenciador:** somos los únicos de esta lista que juntan **las tres piezas** en un solo flujo:
 
-1. **Conversación:** pedido en lenguaje natural por WhatsApp.
-2. **Cobro sin comisión de tarjeta:** CoDi vía Pey, directo a la CLABE del comercio.
-3. **Confirmación automática:** webhook → pagado → avisos, sin capturas.
+1. **Cobro sin comisión de tarjeta:** CoDi vía Pey, directo a la cuenta del organizador.
+2. **Confirmación automática:** webhook → pagado → boleto emitido, sin capturas.
+3. **Acceso controlado:** el boleto solo existe si se pagó y entra una sola vez.
 
 Todo sin que el comercio programe nada.
 

@@ -85,6 +85,19 @@
 
 **Pendiente (Luis)**: API key real, `pey:probe`, desplegar, grabar el video y entregar en pey.build. Git al final.
 
+## 2026-12-14 · Enfoque final: boletos de evento
+
+**Decisión.** Probar WhatsApp exige configurar Meta (app, número, webhook, destinatarios) y no alcanza el tiempo antes de la entrega. Elegimos como caso principal **"la entrada a un evento se habilita al recibir el pago"**, que se prueba solo con web y la API de Pey. WhatsApp queda implementado, con pruebas automáticas, pero sin probar con Meta.
+
+**Implementado**
+
+- Eventos con precio y cupo; compra con cobro CoDi; lugares apartados mientras el cobro está pendiente.
+- Emisión de boletos con QR **solo** cuando el webhook confirma el pago (idempotente; los parciales no emiten).
+- Escáner de puerta con cámara (BarcodeDetector) o código pegado; validación de un solo uso resistente a lecturas simultáneas.
+- Panel del organizador con vendidos, apartados y entradas; `/demo` y guion del video centrados en el evento.
+
+**Hecho**: 38 pruebas.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._

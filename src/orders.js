@@ -8,6 +8,11 @@ import { listProducts, getMerchantById, cannotSell, ValidationError } from './me
 import { randomToken, round2, truncateConcept, isValidPhone } from './utils.js';
 
 const MAX_AMOUNT = 1_000_000;
+
+// Acciones de negocio que deben ocurrir en el mismo momento en que un pedido queda PAGADO
+// (p. ej. emitir boletos). Se ejecutan antes de los avisos.
+const paidHooks = [];
+export const onOrderPaid = (fn) => paidHooks.push(fn);
 const EPS = 0.005;
 export const FULFILLMENT = ['NEW', 'PREPARING', 'READY', 'DELIVERED'];
 
@@ -160,7 +165,7 @@ export function publicOrder(o) {
   return {
     code: o.code, kind: o.kind, status: o.status, total: o.total, amountPaid: o.amount_paid,
     remaining: o.kind === 'STATIC' ? null : Math.max(0, round2(o.total - o.amount_paid)),
-    concept: o.concept, method: o.method, fulfillment: o.fulfillment,
+    concept: o.concept, method: o.method, fulfillment: o.fulfillment, isTicket: !!o.event_id,
     items: JSON.parse(o.items_json || '[]'), qrImage: o.qr_image, expiresAt: o.expires_at, paidAt: o.paid_at,
   };
 }
@@ -223,6 +228,7 @@ export function applyPayment(order, { transactionId, amount, datePaid }) {
     .run(paid, complete ? 'PAID' : 'PARTIAL', complete ? paidAt : null, current.id);
   const updated = getOrderById(current.id);
   if (complete) {
+    for (const fn of paidHooks) fn(updated);
     bus.emit('order.paid', { order: updated, merchant, overpaid: round2(paid - current.total) });
   } else {
     bus.emit('order.partial', { order: updated, merchant, remaining: round2(current.total - paid) });

@@ -2,7 +2,9 @@
 
 ## Una línea
 
-**"Lo que hoy se cobra por transferencia y alguien confirma a mano, CobraYa lo cobra con CoDi y lo confirma solo, dentro de WhatsApp."**
+**"La entrada a tu evento se habilita sola cuando llega el pago: cobro CoDi con Pey, boleto con QR y validación única en la puerta."**
+
+Caso secundario, con el mismo motor: pedidos y anticipos que se marcan como pagados solos.
 
 ## El problema
 

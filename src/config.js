@@ -15,7 +15,7 @@ export const config = {
   // DEMO_SIMULATION=1 permite "simular el webhook de pago" SOLO para la tienda demo (aunque Pey esté en modo real).
   demo: {
     enabled: env.DEMO_PUBLIC === '1',
-    slug: env.DEMO_STORE_SLUG || 'tacos-don-luis',
+    slug: env.DEMO_STORE_SLUG || 'casa-don-luis',
     simulation: env.DEMO_SIMULATION === '1',
   },
 

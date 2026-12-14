@@ -28,6 +28,7 @@ BASE_URL=https://TU_DOMINIO
 
 | Cómo lo dispara el usuario | Llamada a Pey | Código |
 |---|---|---|
+| **Compra de boletos** (`/e/:code`) | `POST /codi/qr` (o `/codi/pn`) por precio × cantidad | `src/tickets.js` → `buyTickets()` → `createOrder()` |
 | Pedido en la tienda web o por WhatsApp (QR) | `POST /codi/qr` con `amount`, `concept`, `numRef`, `expiration`, `generateImage`, `bankAccountId`, `metadata.orderCode` | `src/orders.js` → `createOrder()` → `src/pey.js` → `createCodiQr()` |
 | "Cobro a mi celular" | `POST /codi/pn` con `phoneNumber` | `src/pey.js` → `sendCodiPush()` |
 | Link de pago / cobro rápido | `POST /codi/qr` | `src/paymentLinks.js`, `src/orders.js` |
@@ -49,6 +50,8 @@ Pey ──POST /webhooks/pey──► verificar firma (Standard Webhooks: webhoo
 | Evento | Resultado | Código |
 |---|---|---|
 | `codi.qr.payment_received` / `codi.pn.payment_received` | Pedido **PAGADO** (o PARCIAL), aviso a cliente y comercio | `src/webhooks.js` → `src/orders.js` `applyPayment()` |
+| … si es compra de boletos | Se **emiten los boletos** con QR, una sola vez aunque el webhook se repita | `src/tickets.js` `issueTicketsForOrder()` (hook `onOrderPaid`) |
+| Escaneo en la puerta | **VALID** la primera vez, **USED** después (un UPDATE condicional evita que dos lectores dejen pasar el mismo boleto) | `src/tickets.js` `checkIn()` |
 | Sin pago | El cobro **vence** a los 10 min y se avisa al cliente | `src/orders.js` `expireOrders()` |
 | Rechazo (si Pey llega a enviarlo) | **FALLIDO** y aviso | `src/orders.js` `markFailed()` |
 
@@ -64,9 +67,10 @@ npm run seed -- --cuenta-de-la-llave
 DEMO_PUBLIC=1 npm start           # 2) abre BASE_URL/demo
 ```
 
-1. Abre `BASE_URL/demo` → "Abrir tienda demo" → agrega **Taco de prueba ($1)** → Pagar.
+1. Abre `BASE_URL/demo` → **Comprar boleto** (Posada Tech CDMX, $1) → escribe tu nombre → Comprar con CoDi.
 2. Escanea el QR con tu app bancaria y paga **$1**.
-3. En segundos: la página del cliente dice "Pago recibido", el panel muestra `codi.qr.payment_received · firma verificada ✔ · Pagado`, y en **Webhook Logs** de Pey aparece la entrega con `200`.
+3. En segundos la página dice "Pago recibido" y muestra **tu boleto con QR**. El panel muestra `codi.qr.payment_received · firma verificada ✔ · Pagado` y "Vendidos 1". En **Webhook Logs** de Pey aparece la entrega con `200`.
+4. Abre **Escáner de puerta** en otro celular y escanea el boleto: **✅ PASA**. Escanéalo otra vez: **⚠️ YA SE USÓ**.
 
 Si el webhook no llega: revisa que `BASE_URL` sea HTTPS público, que el secreto sea el de esa key (cada key tiene un solo webhook) y la consola del servidor (`[webhook]`). El botón "Ya pagué" concilia consultando a Pey.
 
@@ -74,8 +78,9 @@ Si el webhook no llega: revisa que `BASE_URL` sea HTTPS público, que el secreto
 
 Con `DEMO_PUBLIC=1` el servidor publica **`/demo`**, que tiene:
 
-- La tienda demo, para que el jurado compre.
-- Un link de pago de anticipo.
-- El panel del comercio en **solo lectura**, con los webhooks en vivo.
+- El evento demo, para que el jurado compre un boleto.
+- El escáner de puerta.
+- El panel del organizador en **solo lectura**, con los webhooks en vivo.
+- La tienda y el link de anticipo como casos extra.
 
 Con `DEMO_SIMULATION=1`, solo en la tienda demo, aparece "Simular webhook de pago". Dispara exactamente el mismo flujo que el webhook real, para quien no quiera pagar $1. Los cobros reales con Pey siguen funcionando igual en la misma demo.

@@ -1,6 +1,6 @@
 # Guion de demo en vivo (3 minutos)
 
-> Para el **video de entrega** usa [VIDEO.md](VIDEO.md); para que el jurado lo pruebe solo, la página `/demo`.
+> **Caso principal para la entrega: boletos de evento** (ver [VIDEO.md](VIDEO.md) y `/demo`). Este guion en vivo muestra el caso secundario por WhatsApp, que está implementado pero pendiente de probar con Meta.
 
 ## Preparación
 

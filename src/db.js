@@ -81,6 +81,9 @@ function migrate(d) {
       customer_phone_last4 TEXT,
       customer_key TEXT,               -- HMAC de chat/teléfono/IP para límites sin guardar el dato en claro
       reference TEXT,                  -- referencia externa del comercio (API)
+      event_id INTEGER,                -- compra de boletos
+      qty INTEGER NOT NULL DEFAULT 1,
+      holder_name TEXT,
       link_id INTEGER,                 -- link de pago que originó el cobro
       num_ref TEXT,
       pey_id TEXT,
@@ -151,6 +154,33 @@ function migrate(d) {
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- Eventos con boletos: la entrada se emite solo cuando Pey confirma el pago.
+    CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      venue TEXT,
+      starts_at TEXT,
+      price REAL NOT NULL CHECK (price > 0),
+      capacity INTEGER NOT NULL CHECK (capacity > 0),
+      door_token TEXT UNIQUE NOT NULL,  -- link secreto para el personal de la puerta
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      token TEXT UNIQUE NOT NULL,       -- va dentro del QR del boleto
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      holder_name TEXT,
+      seq INTEGER NOT NULL,             -- boleto 1 de N dentro de la compra
+      status TEXT NOT NULL DEFAULT 'VALID', -- VALID | USED
+      checked_in_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_tickets_order ON tickets(order_id);
 
     -- Entregas de webhooks salientes a sistemas de los comercios (con reintentos).
     CREATE TABLE IF NOT EXISTS outbound_events (

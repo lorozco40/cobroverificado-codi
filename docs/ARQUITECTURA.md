@@ -42,6 +42,31 @@ flowchart LR
 
 El motor de conversación (`engine.js`) no sabe de qué canal viene el mensaje: recibe eventos `{chatId: 'wa:…'|'tg:…', type, text, buttonId}` y responde con `{text, buttons, image}`. Cada adaptador traduce al formato de su plataforma. Agregar otro canal (Messenger, Instagram) es escribir otro adaptador.
 
+## Flujo principal: boletos de evento
+
+```mermaid
+sequenceDiagram
+  participant A as Asistente
+  participant C as CobraYa
+  participant P as Pey / CoDi
+  participant D as Puerta
+  A->>C: Compra 1 boleto (nombre)
+  C->>C: Verifica cupo y aparta el lugar (pedido PENDING)
+  C->>P: POST /codi/qr (monto, concepto, metadata.orderCode)
+  P-->>C: { id, qrString, qrImage }
+  C-->>A: QR CoDi · "tu boleto se emite al confirmarse el pago"
+  A->>P: Paga desde su app bancaria
+  P->>C: webhook codi.qr.payment_received (firmado)
+  C->>C: Verifica firma · registra pago único · PAGADO · emite boleto(s) con token
+  C-->>A: Página cambia sola: boleto con QR
+  D->>C: Escanea QR → POST /api/puerta/:door/checkin
+  C-->>D: ✅ PASA (VALID→USED) · después ⚠️ YA SE USÓ
+```
+
+- **Cupo:** vendidos (boletos emitidos) + apartados (cobros pendientes vigentes) ≤ cupo. Al vencer un cobro, el lugar se libera solo.
+- **Emisión idempotente:** `onOrderPaid` emite los boletos una sola vez aunque Pey reintente el webhook; un pago parcial no emite nada.
+- **Puerta:** link secreto por evento; `UPDATE … WHERE status = 'VALID'` garantiza una sola entrada aunque dos lectores escaneen a la vez.
+
 ## Flujo de pago (bot)
 
 ```mermaid

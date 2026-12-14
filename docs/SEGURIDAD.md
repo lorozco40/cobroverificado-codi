@@ -51,8 +51,8 @@ Todas estas reglas tienen pruebas automatizadas en `test/` (32 pruebas).
 ## Operación
 
 ```bash
-npm run admin -- verificar tacos-don-luis   # quita límites de tienda nueva tras revisarla
+npm run admin -- verificar casa-don-luis   # quita límites de tienda nueva tras revisarla
 npm run admin -- reportes                   # tiendas con reportes
-npm run admin -- reactivar tacos-don-luis   # quita una suspensión
+npm run admin -- reactivar casa-don-luis   # quita una suspensión
 npm run admin -- respaldo                   # copia de la BD en ./data
 ```

@@ -5,7 +5,7 @@
 ## Checklist de entrega en pey.build
 
 - [x] Proyecto registrado en pey.build
-- [ ] **Cobro de principio a fin con Pey real** (ver `docs/PUESTA-EN-MARCHA.md`): API key + cuenta vinculada → `npm run pey:probe` → pago de $1 en la tienda demo → webhook → Pagado
+- [ ] **Cobro de principio a fin con Pey real** (ver `docs/PUESTA-EN-MARCHA.md`): API key + cuenta vinculada → `npm run pey:probe` → compra de boleto de $1 en el evento demo → webhook → Pagado → boleto emitido → puerta
 - [ ] **Demo que pueda abrir el jurado**: desplegar con `deploy/setup-droplet.sh`, `DEMO_PUBLIC=1`, `DEMO_SIMULATION=1`, `npm run seed -- --cuenta-de-la-llave`; probar `/demo` desde otro celular
 - [ ] **Video de hasta 3 minutos** con el flujo completo (guion en `docs/VIDEO.md`)
 - [ ] Registrar en pey.build con nombre, descripción corta (usar la línea de `docs/IDEA.md`) y link al repositorio

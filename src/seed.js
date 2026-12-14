@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { getDb } from './db.js';
 import { createMerchant, addProducts, getMerchantBySlug, setVerified } from './merchants.js';
 import { createLink, listLinks } from './paymentLinks.js';
+import { createEvent, listEvents } from './tickets.js';
 import { parseCatalog } from './ai.js';
 import { createLoginCode } from './security.js';
 
@@ -14,13 +15,16 @@ const useKeyAccount = process.argv.includes('--cuenta-de-la-llave');
 const slug = config.demo.slug;
 let m = getMerchantBySlug(slug);
 if (!m) {
-  m = await createMerchant({ name: 'Tacos Don Luis', ownerName: process.env.DEMO_OWNER_NAME || 'Luis Alberto Orozco Arias', clabe: config.pey.testClabe, useKeyAccount });
+  m = await createMerchant({ name: 'Casa Don Luis', ownerName: process.env.DEMO_OWNER_NAME || 'Luis Alberto Orozco Arias', clabe: config.pey.testClabe, useKeyAccount });
   if (m.slug !== slug) getDb().prepare('UPDATE merchants SET slug = ? WHERE id = ?').run(slug, m.id);
   addProducts(m.id, await parseCatalog({ text: 'Taco de prueba $1\nTacos de pastor a $25\nGringa $60\nQuesadilla 35\nAgua de horchata $20' }));
   setVerified(m.id, true);
   m = getMerchantBySlug(slug);
 }
 if (!listLinks(m.id).length) createLink(m.id, { title: 'Anticipo de reserva (prueba)', amount: 1 });
+if (!listEvents(m.id).length) createEvent(m.id, { title: 'Posada Tech CDMX', venue: 'Roma Norte, CDMX', startsAt: '2026-12-19T19:00:00-06:00', price: 1, capacity: 50 });
+const ev = listEvents(m.id)[0];
+console.log(`Evento: ${config.baseUrl}/e/${ev.code}  ·  Puerta: ${config.baseUrl}/puerta/${ev.door_token}`);
 console.log(`Tienda: ${config.baseUrl}/t/${m.slug}`);
 console.log(`Demo del jurado: ${config.baseUrl}/demo  (requiere DEMO_PUBLIC=1)`);
 console.log(`Cobros a: ${m.bank_account_id ? `cuenta registrada ${m.bank_account_id}` : 'cuenta vinculada a la API key (o simulada en modo demo)'}`);

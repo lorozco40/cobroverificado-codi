@@ -10,7 +10,9 @@
   const FULFILL = { NEW: 'Nuevo', PREPARING: 'Preparando', READY: 'Listo', DELIVERED: 'Entregado' };
   let delay = 2500;
 
+  const isTicket = box.dataset.ticket === '1';
   function show(d) {
+    if (d.status === 'PAID' && isTicket && box.dataset.status !== 'PAID') { location.reload(); return; }
     if (d.status === 'PAID') {
       $('pending').hidden = true; $('expired').hidden = true; $('paid').hidden = false;
       if ($('guide')) $('guide').hidden = true;
@@ -31,7 +33,7 @@
         const d = await r.json();
         show(d);
         // Pedido pagado: seguimos consultando más lento para mostrar el estado de entrega.
-        if (d.status === 'EXPIRED' || (d.status === 'PAID' && d.fulfillment === 'DELIVERED')) return;
+        if (d.status === 'EXPIRED' || (d.status === 'PAID' && (isTicket || d.kind !== 'ORDER' || d.fulfillment === 'DELIVERED'))) return;
         if (d.status === 'PAID') delay = 15000;
       }
     } catch (_) { /* reintenta */ }

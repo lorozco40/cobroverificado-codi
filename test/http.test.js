@@ -164,3 +164,24 @@ test('demo del jurado: panel solo lectura, eventos en vivo y simulación solo en
     Object.assign(config.demo, { enabled: false, simulation: false });
   }
 });
+
+test('evento por HTTP: compra → pago → boleto en la página de pago → puerta valida una vez', async () => {
+  const T = await import('../src/tickets.js');
+  (await import('../src/orders.js')).expireOrders(new Date(Date.now() + 3_600_000));
+  const m = await M.createMerchant({ name: 'Foro Musical', ownerName: 'Iván', clabe: config.pey.testClabe });
+  const ev = T.createEvent(m.id, { title: 'Concierto de prueba', price: 1, capacity: 10 });
+  assert.match(await (await fetch(base + `/e/${ev.code}`)).text(), /Concierto de prueba/);
+  const r = await post(`/e/${ev.code}`, { holderName: 'Lucía Mar', qty: '1', method: 'QR' });
+  assert.equal(r.status, 303);
+  const code = r.headers.get('location').split('/p/')[1];
+  assert.match(await (await fetch(base + `/p/${code}`)).text(), /se emite <b>en cuanto Pey confirme el pago/);
+  await fetch(base + `/dev/simulate-payment/${code}`, { method: 'POST' });
+  const html = await (await fetch(base + `/p/${code}`)).text();
+  const token = html.match(/\/boleto\/([\w-]+)/)[1];
+  assert.match(await (await fetch(base + `/boleto/${token}`)).text(), /Lucía Mar/);
+  const check = (c) => fetch(base + `/api/puerta/${ev.door_token}/checkin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: c }) }).then((x) => x.json());
+  assert.equal((await check(`${config.baseUrl}/boleto/${token}`)).result, 'VALID');
+  assert.equal((await check(token)).result, 'USED');
+  assert.equal((await fetch(base + '/api/puerta/falso/checkin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
+  assert.match(await (await fetch(base + `/puerta/${ev.door_token}`)).text(), /Activar cámara/);
+});
