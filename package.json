@@ -1,5 +1,5 @@
 {
-  "name": "cobraya",
+  "name": "cobroverificado",
   "version": "1.0.0",
   "description": "Cobros CoDi para pequeños negocios: tienda con links de pago y bot de ventas con IA (API de Pey)",
   "main": "src/server.js",

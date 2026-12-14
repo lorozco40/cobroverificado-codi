@@ -21,13 +21,13 @@
 | Tiempo | Pantalla | Qué se ve | Qué dices |
 |---|---|---|---|
 | 0:00–0:25 | Texto + captura "EJEMPLO" | Chat de Marketplace: "ya te transferí 😉" + comprobante | "Si vendes por WhatsApp o Marketplace, conoces esto: te mandan una captura y tienes que decidir si entregas. La Policía Cibernética lo llama depósito fantasma, y el 54 % de quienes compran por redes paga con transferencia." |
-| 0:25–0:40 | C | Portal de Pey: API key, cuenta CoDi vinculada, webhook | "CobraYa usa la API de Pey: una API key con la cuenta que recibe el dinero y un webhook que nos avisa cuando el pago es real." |
+| 0:25–0:40 | C | Portal de Pey: API key, cuenta CoDi vinculada, webhook | "CobroVerificado usa la API de Pey: una API key con la cuenta que recibe el dinero y un webhook que nos avisa cuando el pago es real." |
 | 0:40–1:05 | A | Modo vendedor: $1, "Refrigerador", cliente "Juan" → "Generar cobro CoDi" → pantalla **⏳ Esperando pago** → botón **Enviar por WhatsApp** | "El vendedor escribe el monto y genera un cobro CoDi real con `POST /codi/qr`. Lo manda por WhatsApp con un botón. Su pantalla le dice: no entregues con una captura." |
 | 1:05–1:40 | B | Llega el mensaje → abre el link → verifica el beneficiario → "Recibir cobro" con su número → la app bancaria muestra el cobro → autoriza | "El comprador abre el link en su celular y recibe el cobro directo en su app bancaria. Ve a quién le paga, autoriza, y listo." |
 | 1:40–2:10 | A + D | La pantalla del vendedor cambia a **✅ PAGO VERIFICADO** (vibra y suena); en el panel aparece `codi.qr.payment_received · firma verificada ✔ · Pagado` | "Pey manda el webhook de pago recibido. Verificamos la firma y la pantalla se pone verde. Ahora sí: entrega. Ninguna captura, por buena que sea, pone esta pantalla en verde." |
 | 2:10–2:20 | C | Webhook Logs con la entrega y nuestra respuesta 200 | "Aquí está la entrega del webhook en el portal de Pey." |
 | 2:20–2:45 | B + A | El comprador ve su **código de entrega 7136**; al recibir, se lo dice al vendedor y este lo captura → "📦 Entregado" | "Y el comprador también queda protegido: solo él tiene el código de entrega. Si no le entregan, reclama desde su comprobante y queda ligado al pago." |
-| 2:45–3:00 | Texto | "CobraYa · adiós al depósito fantasma · CoDi vía Pey" + URL /demo | "CobraYa: entrega solo cuando el pago es real. Pruébalo en /demo." |
+| 2:45–3:00 | Texto | "CobroVerificado · adiós al depósito fantasma · CoDi vía Pey" + URL /demo | "CobroVerificado: entrega solo cuando el pago es real. Pruébalo en /demo." |
 
 ## Si algo falla al grabar
 

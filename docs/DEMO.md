@@ -15,7 +15,7 @@
 "Don Luis vende tacos por WhatsApp. Le pagan por transferencia y le mandan captura; él tiene que abrir su banco y confirmar a mano, y a veces la captura es falsa. Una terminal le cobra comisión en cada venta. CoDi resolvería todo, pero necesita un programador que no tiene."
 
 **0:30 — Alta en un minuto (45 s)** · celular del taquero
-1. Escribe "Quiero vender" al WhatsApp de CobraYa.
+1. Escribe "Quiero vender" al WhatsApp de CobroVerificado.
 2. Nombre, titular y CLABE.
 3. Escribe: _"tacos de pastor a $25, gringas $60, horchata 20"_ (o manda foto del menú).
 4. El bot muestra lo que entendió; el taquero corrige _"gringas a 65"_ y toca **Publicar**.

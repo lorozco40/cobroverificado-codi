@@ -5,7 +5,7 @@ const env = process.env;
 export const config = {
   port: Number(env.PORT || 3000),
   baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, ''),
-  dbPath: env.DB_PATH || './data/cobraya.db',
+  dbPath: env.DB_PATH || './data/cobroverificado.db',
   // Llave para cifrar datos personales y firmar sesiones. Obligatoria en producción.
   appSecret: env.APP_SECRET || '',
   isProduction: env.NODE_ENV === 'production',

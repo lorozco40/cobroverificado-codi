@@ -8,7 +8,7 @@ import { isValidClabe, cleanClabe, slugify, normalize, round2 } from './utils.js
 export class ValidationError extends Error {}
 
 // Nombres que se prestan a suplantación: requieren verificación manual antes de poder registrarse.
-const RESERVED = ['oxxo', 'banxico', 'sat', 'cfe', 'telcel', 'bbva', 'banamex', 'santander', 'banorte', 'mercado pago', 'pey', 'codi', 'cobraya', 'gobierno', 'imss', 'walmart', 'liverpool', 'coppel', 'elektra'];
+const RESERVED = ['oxxo', 'banxico', 'sat', 'cfe', 'telcel', 'bbva', 'banamex', 'santander', 'banorte', 'mercado pago', 'pey', 'codi', 'cobroverificado', 'gobierno', 'imss', 'walmart', 'liverpool', 'coppel', 'elektra'];
 
 export function looksLikeImpersonation(name) {
   const n = ` ${normalize(name)} `;

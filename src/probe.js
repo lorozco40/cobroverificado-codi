@@ -24,7 +24,7 @@ if (!config.pey.apiKey) {
 try {
   let bankAccountId = args.includes('--cuenta') ? args[args.indexOf('--cuenta') + 1] : undefined;
   if (args.includes('--registrar')) {
-    const acc = await request('POST', '/bank-account', { alias: 'Prueba CobraYa', name: 'Prueba CobraYa', clabe: config.pey.testClabe, entity: 'PERSON' });
+    const acc = await request('POST', '/bank-account', { alias: 'Prueba CobroVerificado', name: 'Prueba CobroVerificado', clabe: config.pey.testClabe, entity: 'PERSON' });
     show('POST /bank-account', acc);
     bankAccountId = acc.id;
   }
@@ -33,13 +33,13 @@ try {
   if (args.includes('--push')) {
     const phoneNumber = String(args[args.indexOf('--push') + 1] || '').replace(/\D/g, '');
     if (phoneNumber.length !== 10) throw new Error('--push necesita un celular de 10 dígitos');
-    const pnBody = { amount: 0.01, phoneNumber, concept: 'Prueba push CobraYa', expiration: 600, numRef: '2', metadata: { orderCode: 'probe-pn', origen: 'pey-probe' } };
+    const pnBody = { amount: 0.01, phoneNumber, concept: 'Prueba push CobroVerificado', expiration: 600, numRef: '2', metadata: { orderCode: 'probe-pn', origen: 'pey-probe' } };
     if (bankAccountId) pnBody.bankAccountId = bankAccountId;
     show('POST /codi/pn', await request('POST', '/codi/pn', pnBody));
     console.log(`\nRevisa la app bancaria ligada al ${phoneNumber.slice(0, 2)}••••${phoneNumber.slice(-4)}: debe aparecer un cobro CoDi de $0.01.`);
   }
 
-  const body = { amount: 0.01, concept: 'Prueba CobraYa', expiration: 600, numRef: '1', generateImage: true, metadata: { orderCode: 'probe', origen: 'pey-probe' } };
+  const body = { amount: 0.01, concept: 'Prueba CobroVerificado', expiration: 600, numRef: '1', generateImage: true, metadata: { orderCode: 'probe', origen: 'pey-probe' } };
   if (bankAccountId) body.bankAccountId = bankAccountId;
   const qr = await request('POST', '/codi/qr', body);
   show('POST /codi/qr', qr);

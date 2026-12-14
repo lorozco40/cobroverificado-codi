@@ -1,18 +1,18 @@
 [Unit]
-Description=CobraYa (cobros CoDi)
+Description=CobroVerificado (cobros CoDi)
 After=network.target
 
 [Service]
 Type=simple
-User=cobraya
-WorkingDirectory=/opt/cobraya
-EnvironmentFile=/opt/cobraya/.env
+User=cobroverificado
+WorkingDirectory=/opt/cobroverificado
+EnvironmentFile=/opt/cobroverificado/.env
 ExecStart=/usr/bin/node --no-warnings src/server.js
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/cobraya/data
+ReadWritePaths=/opt/cobroverificado/data
 ProtectHome=true
 PrivateTmp=true
 

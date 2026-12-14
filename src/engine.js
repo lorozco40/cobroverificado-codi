@@ -78,7 +78,7 @@ function linksText(m) {
   return lines.join('\n');
 }
 
-const WELCOME = '¡Hola! Soy *CobraYa* 👋 Cobro con CoDi por tu negocio: tomo pedidos por chat, mando el cobro y te aviso cuando el dinero ya está en tu cuenta. Sin terminal y sin comisión de tarjeta.';
+const WELCOME = '¡Hola! Soy *CobroVerificado* 👋 Cobro con CoDi por tu negocio: tomo pedidos por chat, mando el cobro y te aviso cuando el dinero ya está en tu cuenta. Sin terminal y sin comisión de tarjeta.';
 
 // ---------- Envío de cobros ----------
 async function sendCharge(chatId, order, merchant) {

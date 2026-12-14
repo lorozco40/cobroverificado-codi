@@ -6,9 +6,9 @@
 
 **Nuestra respuesta: el vendedor que entrega viendo una captura.** Quien vende por WhatsApp, Facebook o Marketplace recibe "ya te transferí" y una imagen del comprobante. Confirmar de verdad exige abrir su banco, buscar el depósito y compararlo, y muchas veces lo hace con el comprador enfrente o con un repartidor esperando. Ahí opera el fraude del **depósito fantasma**: comprobantes editados que el vendedor no alcanza a verificar.
 
-**CobraYa ancla todo en un principio: nada se entrega hasta que Pey confirma el pago.**
+**CobroVerificado ancla todo en un principio: nada se entrega hasta que Pey confirma el pago.**
 
-| Momento | Hoy | Con CobraYa |
+| Momento | Hoy | Con CobroVerificado |
 |---|---|---|
 | Cobrar | Pasar la CLABE por chat | Cobro CoDi con monto y concepto, compartido con un botón (WhatsApp, Facebook, Messenger) o QR en persona |
 | Confirmar | Revisar la captura o abrir el banco | Webhook de pago recibido de Pey, con firma verificada |
@@ -32,7 +32,7 @@
 
 - La Policía Cibernética de la CDMX alertó sobre el **"depósito fantasma"**, dirigido sobre todo a vendedores en redes y tiendas electrónicas (Uno TV, Expansión).
 - El "falso comprador" con comprobante falsificado es de las estafas más frecuentes en Marketplace (N+). Un ejemplo: una vendedora perdió un refrigerador por un comprobante falso de $3,000.
-- Mercado Pago y BBVA recomiendan verificar el pago en tu sistema antes de entregar, que es justo lo que CobraYa automatiza.
+- Mercado Pago y BBVA recomiendan verificar el pago en tu sistema antes de entregar, que es justo lo que CobroVerificado automatiza.
 
 **La tendencia empuja a favor:**
 
@@ -43,7 +43,7 @@
 
 **Aplicaciones del mismo principio:**
 
-| Ejemplo de la convocatoria | En CobraYa |
+| Ejemplo de la convocatoria | En CobroVerificado |
 |---|---|
 | Un checkout que marque un pedido como pagado | **Modo vendedor** y tienda: verde solo con pago confirmado |
 | Confirmar una reserva cuando llega el anticipo | Links de pago para anticipos |
@@ -64,12 +64,12 @@ Desde el 14 de diciembre de 2026 entran en vigor las Circulares 9/2026 y 10/2026
 - El envío se homologa en **máximo cuatro pasos**, con una **pantalla de verificación** obligatoria: monto, nombre del beneficiario, institución, cuenta, referencia y concepto.
 - Banxico estima que beneficia a **más de 80 millones de usuarios** de transferencias y **4.4 millones de pequeños comercios** (Milenio, Telediario).
 
-**Qué significa para CobraYa**
+**Qué significa para CobroVerificado**
 
 1. **Más transferencias, más confirmaciones manuales.** Pagar "a mi celular" será más fácil que nunca, pero el comercio sigue sin saber, sin revisar su banco, qué pedido le pagaron. El problema que resolvemos crece justo ahora.
-2. **El fraude se mueve con el volumen.** Las capturas falsas son el engaño típico de "ya te transferí". Con CobraYa el pedido solo se marca pagado cuando Pey confirma el dinero.
+2. **El fraude se mueve con el volumen.** Las capturas falsas son el engaño típico de "ya te transferí". Con CobroVerificado el pedido solo se marca pagado cuando Pey confirma el dinero.
 3. **Alineado con la verificación de Banxico.** La página de pago muestra el **beneficiario, la referencia y el concepto** que el cliente verá en su app, con la indicación "si el nombre no coincide, no pagues". Es el mismo hábito que Banxico y la banca están promoviendo.
-4. **El celular como identificador ya es la norma.** CobraYa manda el cobro CoDi **al mismo número de WhatsApp** del cliente, sin pedirle CLABE ni que capture nada.
+4. **El celular como identificador ya es la norma.** CobroVerificado manda el cobro CoDi **al mismo número de WhatsApp** del cliente, sin pedirle CLABE ni que capture nada.
 
 ## Por qué CoDi (y su riesgo, dicho de frente)
 
@@ -82,14 +82,14 @@ Desde el 14 de diciembre de 2026 entran en vigor las Circulares 9/2026 y 10/2026
 **El riesgo**
 
 - La adopción de CoDi ha sido baja: unos **17.8 millones de operaciones acumuladas** en seis años (a septiembre de 2025), según datos citados por DPL News y El Financiero.
-- **Nuestra tesis:** CoDi no falló por la tecnología sino por la **distribución y la experiencia**. El comercio necesitaba la app de su banco, generar el QR a mano y confirmar el pago él mismo. CobraYa pone CoDi **donde ya ocurre la venta (WhatsApp)** y lo vuelve automático.
+- **Nuestra tesis:** CoDi no falló por la tecnología sino por la **distribución y la experiencia**. El comercio necesitaba la app de su banco, generar el QR a mano y confirmar el pago él mismo. CobroVerificado pone CoDi **donde ya ocurre la venta (WhatsApp)** y lo vuelve automático.
 - **El momento es favorable:** Banxico anunció en 2026 una reforma regulatoria para simplificar los pagos digitales y declaró prioritaria la adopción de CoDi y DiMo en comercios (Bloomberg Línea). La ABM evalúa integrar CoDi y DiMo.
 
 ## Cómo se gana la adopción: estabilidad, seguridad y bajo costo
 
-Nuestro referente es **Mercado Pago**: se adoptó porque cobrar era fácil, confiable y el vendedor sabía al instante que el dinero era real. CobraYa compite en esos tres frentes:
+Nuestro referente es **Mercado Pago**: se adoptó porque cobrar era fácil, confiable y el vendedor sabía al instante que el dinero era real. CobroVerificado compite en esos tres frentes:
 
-- **Bajo costo.** Ejemplo: una venta de $3,000 con link de Mercado Pago (3.49 % + $4 + IVA) le cuesta al vendedor unos **$126**. CoDi no cobra comisión al comprador ni al vendedor por parte de Banxico; el costo de CobraYa depende de la tarifa por operación de Pey (por confirmar) y del plan del vendedor.
+- **Bajo costo.** Ejemplo: una venta de $3,000 con link de Mercado Pago (3.49 % + $4 + IVA) le cuesta al vendedor unos **$126**. CoDi no cobra comisión al comprador ni al vendedor por parte de Banxico; el costo de CobroVerificado depende de la tarifa por operación de Pey (por confirmar) y del plan del vendedor.
 - **Seguridad para ambos.** El vendedor no entrega con capturas (webhook firmado de Pey). El comprador ve al titular real, la reputación del vendedor y, con **anticipo + resto contra entrega**, solo arriesga una parte hasta tener el producto.
 - **Estabilidad.** Pagos idempotentes, conciliación con "Ya pagué", manejo de pagos parciales, vencidos y fallidos, respaldo cuando el push falla y 47 pruebas automáticas.
 - **Fricción mínima para quien no conoce CoDi.** Guía de 30 segundos, cobro directo a su app, QR descargable y la opción de que alguien de confianza pague por él.
@@ -98,12 +98,12 @@ Nuestro referente es **Mercado Pago**: se adoptó porque cobrar era fácil, conf
 
 ## ¿Existe algo similar?
 
-| Solución | Qué hace | Qué le falta frente a CobraYa |
+| Solución | Qué hace | Qué le falta frente a CobroVerificado |
 |---|---|---|
 | **Mercado Pago, link de pago** | Link para cobrar por WhatsApp o redes con tarjeta, SPEI, efectivo | Comisión de 3.49 % + $4 + IVA con dinero al instante; no toma pedidos ni conversa |
 | **Función CLABE de WhatsApp Business** (Meta, 2025) | Compartir la CLABE en el chat | No genera cobro ni confirma el pago: sigue la captura manual |
 | **Apps bancarias con CoDi** (BBVA y otras) | El comercio genera un QR CoDi desde su app | Manual, un banco a la vez, sin pedidos ni avisos al cliente |
-| **Pey** (API CoDi) | Infraestructura CoDi para integrarla en tu negocio; software para restaurantes | Es infraestructura para quien programa; CobraYa es el producto listo para quien no programa (y usa Pey por dentro) |
+| **Pey** (API CoDi) | Infraestructura CoDi para integrarla en tu negocio; software para restaurantes | Es infraestructura para quien programa; CobroVerificado es el producto listo para quien no programa (y usa Pey por dentro) |
 | **Chatbots de pedidos por WhatsApp** (Chat2Order, Aurora Inbox, Whatbot, Chakra y otros) | Toman pedidos y comparten un link de pago | Cobran con link de tarjeta o confirman a mano; no usan CoDi con confirmación automática y sin comisión |
 | **Boleteras** (grandes plataformas de boletos) | Venta de boletos con tarjeta y control de acceso | Cobran cargo por servicio y comisión de tarjeta; están pensadas para eventos grandes, no para la posada de 50 personas que hoy se cobra por transferencia |
 
@@ -117,7 +117,7 @@ Todo sin que el comercio programe nada.
 
 ## ¿Qué lo hace "tipo Mercado Pago"?
 
-| Mercado Pago | CobraYa | Estado |
+| Mercado Pago | CobroVerificado | Estado |
 |---|---|---|
 | Link de pago para compartir | Links de pago CoDi reutilizables con registro de quién pagó | ✅ |
 | QR en el mostrador | QR de mostrador de monto abierto, imprimible | ✅ |

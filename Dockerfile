@@ -4,7 +4,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY src ./src
 COPY public ./public
-ENV NODE_ENV=production PORT=3000 DB_PATH=/app/data/cobraya.db
+ENV NODE_ENV=production PORT=3000 DB_PATH=/app/data/cobroverificado.db
 VOLUME ["/app/data"]
 EXPOSE 3000
 CMD ["node", "--no-warnings", "src/server.js"]

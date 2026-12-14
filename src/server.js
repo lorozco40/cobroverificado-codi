@@ -31,7 +31,7 @@ if (wa.token && wa.phoneNumberId) {
 
 const app = createApp({ whatsapp });
 app.listen(config.port, () => {
-  console.log(`CobraYa en ${config.baseUrl}`);
+  console.log(`CobroVerificado en ${config.baseUrl}`);
   console.log(`  Pey: ${isMock() ? 'MODO DEMO (pagos simulados)' : 'producción'} · webhook ${config.baseUrl}/webhooks/pey`);
   console.log(`  WhatsApp: ${whatsapp ? `activo · webhook ${config.baseUrl}/webhooks/whatsapp` : 'desactivado (faltan WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID)'}`);
   console.log(`  IA: ${aiEnabled() ? config.ai.provider : 'reglas (sin LLM)'}`);

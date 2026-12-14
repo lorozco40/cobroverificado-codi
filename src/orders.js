@@ -55,7 +55,7 @@ function enforceLimits(merchant, total, { customerKey, phoneKey, byIpOnly }) {
     if (n >= L.maxPendingPerCustomer * (byIpOnly ? 5 : 1)) throw new ValidationError('Tienes varios cobros pendientes. Págalos o espera a que venzan antes de pedir otro.');
   }
   if (phoneKey) {
-    // Evita usar CobraYa para mandar cobros push en masa al celular de alguien.
+    // Evita usar CobroVerificado para mandar cobros push en masa al celular de alguien.
     const since = new Date(Date.now() - 15 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19);
     const { n } = db().prepare("SELECT COUNT(*) n FROM orders WHERE method = 'PN' AND customer_key = ? AND created_at > ?").get(phoneKey, since);
     if (n >= 3) throw new ValidationError('Ya se enviaron varios cobros a ese celular. Intenta en unos minutos.');

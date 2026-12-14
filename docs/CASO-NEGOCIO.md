@@ -15,7 +15,7 @@ Después: emprendedores de redes sociales y servicios a domicilio (anticipos).
 
 ## Propuesta de valor por actor
 
-| Actor | Antes | Con CobraYa |
+| Actor | Antes | Con CobroVerificado |
 |---|---|---|
 | Dueño | Contesta mensajes, revisa capturas, concilia en la app del banco, paga comisión de tarjeta | El bot toma el pedido y cobra; el pago se confirma solo; sin comisión de tarjeta |
 | Cliente | Pide la CLABE, transfiere, manda captura y espera | Pide como platica, paga con su app y recibe comprobante y aviso de "listo" |
@@ -67,11 +67,11 @@ Validar el precio en el piloto con la pregunta "¿cuánto pagarías al mes?".
 5. ¿El webhook de cuenta bancaria trae `bankAccountId` y `codiStatus`? ¿La `metadata` del QR regresa en el webhook?
 6. ¿Cuándo habrá sandbox?
 
-Puntos a favor ya resueltos en el diseño: CobraYa **no custodia fondos** (cada pago va directo a la CLABE del comercio), cifra los datos personales y limita a las tiendas nuevas.
+Puntos a favor ya resueltos en el diseño: CobroVerificado **no custodia fondos** (cada pago va directo a la CLABE del comercio), cifra los datos personales y limita a las tiendas nuevas.
 
 ## Competencia y posicionamiento
 
-| | Mercado Pago / Clip | Portal de Pey | Transferencia + captura | **CobraYa** |
+| | Mercado Pago / Clip | Portal de Pey | Transferencia + captura | **CobroVerificado** |
 |---|---|---|---|---|
 | Comisión de tarjeta por venta | Sí | Depende | No | No (CoDi) |
 | Toma el pedido por chat | No | No | No | **Sí** |

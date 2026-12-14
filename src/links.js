@@ -20,5 +20,5 @@ export function linkChatUrls(token) {
 }
 
 export function onboardingLinks() {
-  return { wa: waLink('Quiero vender con CobraYa'), tg: tgLink('comercio') };
+  return { wa: waLink('Quiero vender con CobroVerificado'), tg: tgLink('comercio') };
 }

@@ -1,4 +1,4 @@
-# CobraYa — Idea y pitch
+# CobroVerificado — Idea y pitch
 
 ## Una línea
 
@@ -15,7 +15,7 @@ El mismo principio aplicado a otras "puertas": boletos de evento, anticipos y ch
 
 ## La solución
 
-CobraYa empaqueta CoDi para que el comercio solo ponga **su CLABE y su menú**:
+CobroVerificado empaqueta CoDi para que el comercio solo ponga **su CLABE y su menú**:
 
 1. **Alta en un minuto por WhatsApp**: el bot pide nombre, titular y CLABE, y registra la cuenta en CoDi a nombre del comercio.
 2. **Catálogo con IA**: el dueño escribe "tacos de pastor a $25, gringas $60" o manda foto del menú y la IA arma los productos.
@@ -42,7 +42,7 @@ CobraYa empaqueta CoDi para que el comercio solo ponga **su CLABE y su menú**:
 
 ## Diferenciadores frente a lo que existe
 
-| | Terminal / link con tarjeta | Transferencia manual | Portal de Pey directo | **CobraYa** |
+| | Terminal / link con tarjeta | Transferencia manual | Portal de Pey directo | **CobroVerificado** |
 |---|---|---|---|---|
 | Comisión por venta con tarjeta | Sí | No | Depende | No (solo CoDi) |
 | Requiere desarrollador | No | No | Sí, para integrar | **No** |

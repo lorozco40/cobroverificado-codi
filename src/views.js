@@ -48,8 +48,8 @@ const FULFILL_ES = { NEW: 'Nuevo', PREPARING: 'Preparando', READY: 'Listo', DELI
 
 export function layout(title, body, { scripts = [], nav = '' } = {}) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${h(title)} · CobraYa</title><style>${css}</style></head><body>
-<header class="top"><div class="wrap"><a href="/" style="text-decoration:none;color:#fff"><b>Cobra<span>Ya</span></b></a><span>${nav || '<a href="/entrar">Entrar a mi panel</a>'}</span></div></header>
+<meta name="referrer" content="no-referrer"><title>${h(title)} · CobroVerificado</title><style>${css}</style></head><body>
+<header class="top"><div class="wrap"><a href="/" style="text-decoration:none;color:#fff"><b>Cobro<span>Verificado</span></b></a><span>${nav || '<a href="/entrar">Entrar a mi panel</a>'}</span></div></header>
 <main class="wrap">${isMock() ? '<div class="demo noprint">Modo demo: no hay API key de Pey configurada, los cobros son simulados.</div>' : ''}${body}
 <p class="muted small noprint" style="text-align:center;margin-top:30px"><a href="/privacidad">Aviso de privacidad</a> · Pagos procesados con CoDi® vía Pey</p></main>
 ${scripts.map((s) => `<script src="/static/${s}" defer></script>`).join('')}</body></html>`;
@@ -72,7 +72,7 @@ ${onb.wa ? ` <a class="btn alt" href="${h(onb.wa)}">💬 Hacerlo por WhatsApp</a
 <div class="grid">
  <div class="card"><h2>1. Tu CLABE</h2><p class="muted">La registramos en CoDi (Banxico) a tu nombre. Nadie más toca tu dinero.</p></div>
  <div class="card"><h2>2. Tu catálogo</h2><p class="muted">Escríbelo o manda foto del menú; la IA lo arma y tú lo confirmas.</p></div>
- <div class="card"><h2>3. Cobra</h2><p class="muted">Bot de WhatsApp que vende por ti, link de pago para anticipos o QR de mostrador.</p></div>
+ <div class="card"><h2>3. Cobra</h2><p class="muted">Comparte el cobro por WhatsApp o Facebook con un botón, cobra anticipos o usa el QR de mostrador. Tu pantalla se pone verde solo con el pago real.</p></div>
 </div>`);
 }
 
@@ -310,8 +310,8 @@ export function demoPage(m, { links = [], shows = [], chat = {}, mock, simulatio
   const link = links[0];
   const ev = shows[0];
   return layout('Demo para el jurado', `
-<div class="card"><h1>Demo de CobraYa para el jurado</h1>
-<p><b>Adiós al depósito fantasma.</b> Quien vende por WhatsApp, Facebook o Marketplace hoy entrega viendo una captura de transferencia que puede ser falsa. Con CobraYa: <b>se genera un cobro CoDi con la API de Pey → se comparte por WhatsApp o Facebook → el comprador paga desde su app bancaria → el webhook de pago recibido pone la pantalla del vendedor en verde</b>. Ninguna captura la pone en verde.</p>
+<div class="card"><h1>Demo de CobroVerificado para el jurado</h1>
+<p><b>Adiós al depósito fantasma.</b> Quien vende por WhatsApp, Facebook o Marketplace hoy entrega viendo una captura de transferencia que puede ser falsa. Con CobroVerificado: <b>se genera un cobro CoDi con la API de Pey → se comparte por WhatsApp o Facebook → el comprador paga desde su app bancaria → el webhook de pago recibido pone la pantalla del vendedor en verde</b>. Ninguna captura la pone en verde.</p>
 <p class="muted small">${mock ? 'Este servidor está en modo demo: los QR son simulados.' : 'Este servidor usa la API real de Pey: los QR son cobros CoDi reales.'}
 ${simulation || mock ? ' Si no quieres pagar, usa el botón <b>"Simular webhook de pago"</b>: dispara el mismo flujo que el webhook de Pey (solo en esta tienda demo).' : ''}</p></div>
 <div class="card" style="text-align:center;border:2px solid var(--brand)"><h2>⭐ Prueba principal: cobra como vendedor</h2>
@@ -546,7 +546,7 @@ ${error ? `<p class="err">${h(error)}</p>` : ''}
 export function privacyPage() {
   return layout('Aviso de privacidad', `<div class="card"><h1>Aviso de privacidad (borrador)</h1>
 <p class="demo">Plantilla para el hackatón. Antes de operar debe revisarla un abogado conforme a la LFPDPPP.</p>
-<p><b>Responsable:</b> CobraYa (Luis Alberto Orozco Arias), México.</p>
+<p><b>Responsable:</b> CobroVerificado (Luis Alberto Orozco Arias), México.</p>
 <p><b>Datos que tratamos:</b> de comercios, nombre del negocio, nombre del titular, CLABE, RFC opcional e identificador de Telegram; de compradores, el celular solo cuando eligen el cobro a su celular, el identificador de chat y el detalle del pedido.</p>
 <p><b>Para qué:</b> registrar la cuenta del comercio en CoDi mediante nuestro proveedor Pey, generar cobros, confirmar pagos, avisar a comprador y comercio, prevenir fraude y cumplir obligaciones legales.</p>
 <p><b>Con quién se comparten:</b> con Pey y Banxico (CoDi) para procesar el cobro y, si se habilita, con el proveedor de IA para interpretar menús y pedidos (sin datos bancarios). No vendemos datos.</p>

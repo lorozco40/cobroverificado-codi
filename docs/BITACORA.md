@@ -138,6 +138,20 @@
 
 **Hecho**: 47 pruebas.
 
+## Sesión: nuevo nombre, CobroVerificado
+
+**Por qué.** El nombre anterior (CobraYa) no transmitía la propuesta de valor. El usuario quería algo de "pago seguro" que sonara bien y fuera comercial.
+
+**Decisiones**
+
+1. Se descartó **CobroSeguro**: ya existe en GitHub una plataforma Android de alertas de pago para pequeños negocios de Perú con ese nombre (dic-2026). Por el mismo choque se descartó **CobroSeguroMX**.
+2. Se descartaron **PagoBlindado** (no es pegajoso; además Mercado Pago tiene una función llamada "Modo Blindado"), **CobroAvalado** ("aval" suena a deuda) y **CobrosMX** (genérico; suena a despacho de cobranza).
+3. Se eligió **CobroVerificado**: no aparece en GitHub, tiendas de apps ni la web, y describe el momento clave del producto (la pantalla dice VERIFICADO solo con el pago real). Falta confirmar los dominios en un registrador.
+4. Renombrado en código, pantallas, documentación, despliegue (`deploy/cobroverificado.service`, `/opt/cobroverificado`) y paquete. Repo sugerido: `cobroverificado-codi`.
+5. La portada ya no presenta el bot de WhatsApp como funcional (es la fase 2).
+
+**Hecho**: 47 pruebas.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._

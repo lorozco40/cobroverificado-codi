@@ -9,7 +9,7 @@ flowchart LR
     C2[Cliente en la web / link de pago]
     V[Comercio en WhatsApp / panel web]
   end
-  subgraph CobraYa["CobraYa (Node.js, un proceso)"]
+  subgraph CobroVerificado["CobroVerificado (Node.js, un proceso)"]
     WA[channels/whatsapp.js<br/>Cloud API]
     TG[channels/telegram.js<br/>opcional]
     ENG[engine.js<br/>conversación]
@@ -47,7 +47,7 @@ El motor de conversación (`engine.js`) no sabe de qué canal viene el mensaje: 
 ```mermaid
 sequenceDiagram
   participant A as Asistente
-  participant C as CobraYa
+  participant C as CobroVerificado
   participant P as Pey / CoDi
   participant D as Puerta
   A->>C: Compra 1 boleto (nombre)
@@ -72,7 +72,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Cl as Cliente (WhatsApp)
-  participant Bot as CobraYa
+  participant Bot as CobroVerificado
   participant Pey as Pey / CoDi
   participant Co as Comercio
   Cl->>Bot: "quiero 3 de pastor y una horchata"

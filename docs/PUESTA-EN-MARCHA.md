@@ -17,12 +17,12 @@ PEY_WEBHOOK_SECRET=whsec_... # verificación Standard Webhooks
 BASE_URL=https://TU_DOMINIO
 ```
 
-**Dos formas de recibir el dinero en CobraYa:**
+**Dos formas de recibir el dinero en CobroVerificado:**
 
 | Modo | Cómo | Para qué |
 |---|---|---|
 | Cuenta de la API key | `npm run seed -- --cuenta-de-la-llave`: la tienda demo no manda `bankAccountId` y Pey deposita en la cuenta vinculada a tu key | **Demo y video**: pagas $1 y te llega a ti |
-| Cuenta de cada comercio | Al darse de alta, CobraYa registra su CLABE con `POST /bank-account` y cada cobro lleva su `bankAccountId` | Producción: el dinero de cada negocio va directo a su cuenta |
+| Cuenta de cada comercio | Al darse de alta, CobroVerificado registra su CLABE con `POST /bank-account` y cada cobro lleva su `bankAccountId` | Producción: el dinero de cada negocio va directo a su cuenta |
 
 ## Paso 2 · Generar un cobro CoDi con la API
 

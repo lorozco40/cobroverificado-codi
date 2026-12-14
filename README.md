@@ -1,12 +1,12 @@
-# CobraYa 💸
+# CobroVerificado 💸
 
-**Adiós al depósito fantasma.** Si vendes por WhatsApp, Facebook o Marketplace, hoy entregas viendo una captura de transferencia que puede ser falsa. Con CobraYa generas un cobro CoDi con la API de Pey, lo mandas por WhatsApp o Facebook, y **entregas solo cuando tu pantalla se pone verde**: el webhook de Pey confirma que el dinero ya está en tu cuenta.
+**Adiós al depósito fantasma.** Si vendes por WhatsApp, Facebook o Marketplace, hoy entregas viendo una captura de transferencia que puede ser falsa. Con CobroVerificado generas un cobro CoDi con la API de Pey, lo mandas por WhatsApp o Facebook, y **entregas solo cuando tu pantalla se pone verde**: el webhook de Pey confirma que el dinero ya está en tu cuenta.
 
 Proyecto para el **Hackatón México de Pey** · CoDi® vía la [API de Pey](https://docs.pey.mx).
 
 **Cómo funciona:**
 
-1. 💸 El vendedor escribe monto y producto → CobraYa crea un **cobro CoDi** (`POST /codi/qr`).
+1. 💸 El vendedor escribe monto y producto → CobroVerificado crea un **cobro CoDi** (`POST /codi/qr`).
 2. 📲 Lo comparte **por WhatsApp, Facebook o Messenger** con un botón (o muestra el QR en persona). Si el comprador abrió el link en su celular, pide el cobro **directo a su app bancaria** (`POST /codi/pn`).
 3. 📡 El comprador paga → Pey manda el **webhook de pago recibido**, con firma verificada.
 4. ✅ La pantalla del vendedor cambia de **"⏳ Esperando pago: no entregues con una captura"** a **"✅ Pago verificado: ya puedes entregar"**, con vibración y sonido.
@@ -15,7 +15,7 @@ Proyecto para el **Hackatón México de Pey** · CoDi® vía la [API de Pey](htt
 |---|---|---|
 | ![Esperando](docs/img/vendedor-esperando.png) | ![Comprador](docs/img/comprador-pago.png) | ![Verificado](docs/img/vendedor-verificado.png) |
 
-**Y el comprador también queda protegido** (los pagos CoDi no tienen contracargo y CobraYa no custodia dinero, así que la protección se construye con evidencia):
+**Y el comprador también queda protegido** (los pagos CoDi no tienen contracargo y CobroVerificado no custodia dinero, así que la protección se construye con evidencia):
 
 - Al pagar, **solo el comprador** ve un **código de entrega de 4 dígitos**. Lo da al recibir su producto y el vendedor lo captura: es la prueba de entrega para ambos.
 - Si no le entregan, el comprador abre un **reclamo** desde su comprobante. Queda ligado al pago verificado por Pey, se le avisa al vendedor y afecta su **reputación**, que todos ven antes de pagar. Con 3 reclamos, una tienda nueva se suspende.
@@ -27,7 +27,7 @@ Proyecto para el **Hackatón México de Pey** · CoDi® vía la [API de Pey](htt
 
 **Y atacamos de frente sus puntos débiles:**
 
-| Debilidad | Qué hace CobraYa |
+| Debilidad | Qué hace CobroVerificado |
 |---|---|
 | El comprador arriesga todo su dinero por adelantado y CoDi no tiene contracargo | **Anticipo + resto contra entrega:** el vendedor cobra un anticipo, y el resto lo genera frente al cliente, que paga con el producto en la mano. El código de entrega va en el pago final. |
 | El cobro vencía en 10 minutos y en redes el cliente no siempre paga al instante | **Vigencia elegible:** 10 minutos, 1 hora (por defecto), 24 horas o 3 días. |
@@ -83,7 +83,7 @@ Pey **no tiene sandbox** todavía (lo indica su documentación), así que hay tr
 
 ### Webhooks de Pey: pagos y rechazos
 
-| Evento de Pey | Qué hace CobraYa |
+| Evento de Pey | Qué hace CobroVerificado |
 |---|---|
 | `codi.qr.payment_received` | Registra el pago (una sola vez por `transactionId`) y marca el pedido **PAGADO** o **PARCIAL** |
 | `codi.pn.payment_received` | Igual, para cobros enviados al celular |
@@ -172,7 +172,7 @@ npm run admin -- verificar <tienda>   # quita límites de tienda nueva
 npm run admin -- reportes | reactivar <tienda> | respaldo
 ```
 
-Droplet con HTTPS automático (Caddy + systemd): `DOMAIN=cobraya.tudominio.mx REPO=<url del repo> bash deploy/setup-droplet.sh`. También con Docker: `docker build -t cobraya . && docker run -p 3000:3000 --env-file .env -v $PWD/data:/app/data cobraya`
+Droplet con HTTPS automático (Caddy + systemd): `DOMAIN=cobroverificado.tudominio.mx REPO=<url del repo> bash deploy/setup-droplet.sh`. También con Docker: `docker build -t cobroverificado . && docker run -p 3000:3000 --env-file .env -v $PWD/data:/app/data cobroverificado`
 
 ---
 

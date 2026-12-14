@@ -30,7 +30,7 @@ function getKey() {
 const tenantKeys = new Map();
 function tenantKey(tenantId) {
   const id = String(tenantId);
-  if (!tenantKeys.has(id)) tenantKeys.set(id, Buffer.from(crypto.hkdfSync('sha256', getKey(), 'cobraya-tenant-v2', `tenant:${id}`, 32)));
+  if (!tenantKeys.has(id)) tenantKeys.set(id, Buffer.from(crypto.hkdfSync('sha256', getKey(), 'cobroverificado-tenant-v2', `tenant:${id}`, 32)));
   return tenantKeys.get(id);
 }
 

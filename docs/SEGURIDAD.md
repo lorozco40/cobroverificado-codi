@@ -1,6 +1,6 @@
 # Seguridad
 
-Modelo de amenazas y controles de CobraYa. Principio guía: **no custodiamos dinero, minimizamos datos y desconfiamos de todo lo que viene de fuera** (clientes, IA y webhooks).
+Modelo de amenazas y controles de CobroVerificado. Principio guía: **no custodiamos dinero, minimizamos datos y desconfiamos de todo lo que viene de fuera** (clientes, IA y webhooks).
 
 ## Activos que protegemos
 
@@ -9,7 +9,7 @@ Modelo de amenazas y controles de CobraYa. Principio guía: **no custodiamos din
 | Dinero del comercio | Debe llegar íntegro a su CLABE y cada venta debe confirmarse una sola vez |
 | CLABE, RFC y teléfonos | Datos personales y financieros (LFPDPPP) |
 | Acceso al panel del comercio | Desde ahí se cambian precios, se cobra y se ve la información de ventas |
-| Reputación de la plataforma | Una tienda fraudulenta usando CobraYa daña a todos |
+| Reputación de la plataforma | Una tienda fraudulenta usando CobroVerificado daña a todos |
 
 ## Amenazas y controles
 
@@ -43,7 +43,7 @@ Todas estas reglas tienen pruebas automatizadas en `test/` (47 pruebas).
 - [ ] **Verificación de identidad (KYC ligero)**: comparar titular y RFC con la cuenta; definir con Pey quién es responsable de KYC y PLD (prevención de lavado).
 - [ ] **Límites de uso compartidos** (Redis) si se corre más de una instancia.
 - [ ] **Rotación de llaves**: soporte de varias versiones de `APP_SECRET` (el formato cifrado ya lleva prefijo `v1`).
-- [ ] **Custodia en garantía (escrow) con un socio regulado**, para retener el pago hasta la entrega. Hoy la protección es por evidencia y reputación porque CobraYa no custodia fondos.
+- [ ] **Custodia en garantía (escrow) con un socio regulado**, para retener el pago hasta la entrega. Hoy la protección es por evidencia y reputación porque CobroVerificado no custodia fondos.
 - [ ] **Bitácora de auditoría** de acciones del comercio (cambios de precio, cobros manuales).
 - [ ] **Monitoreo y alertas** (webhooks rechazados, picos de pagos extra o de reportes).
 - [ ] **Pruebas de penetración** y revisión de dependencias en CI (`npm audit`).
