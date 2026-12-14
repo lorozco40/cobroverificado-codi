@@ -4,6 +4,7 @@
 //   PEY_API_KEY=... npm run pey:probe                 → crea un QR de $0.01 y lo guarda en data/probe-qr.png
 //   PEY_API_KEY=... npm run pey:probe -- --registrar  → además registra la CLABE de prueba de Pey (se activa al instante)
 //   PEY_API_KEY=... npm run pey:probe -- --cuenta <id>→ usa una cuenta registrada (bankAccountId)
+//   PEY_API_KEY=... npm run pey:probe -- --push 5512345678 → además manda un cobro push (POST /codi/pn) de $0.01 a ese celular
 //
 // Escanea el QR con tu app bancaria y paga $0.01: el script consulta las transacciones cada 10 s durante 3 min.
 // Revisa también en portal.pey.mx → Desarrollador → engrane → "Webhook Logs" el payload real que mandó Pey.
@@ -28,6 +29,15 @@ try {
     bankAccountId = acc.id;
   }
   if (bankAccountId) show('GET /bank-account/{id}', await request('GET', `/bank-account/${bankAccountId}`));
+
+  if (args.includes('--push')) {
+    const phoneNumber = String(args[args.indexOf('--push') + 1] || '').replace(/\D/g, '');
+    if (phoneNumber.length !== 10) throw new Error('--push necesita un celular de 10 dígitos');
+    const pnBody = { amount: 0.01, phoneNumber, concept: 'Prueba push CobraYa', expiration: 600, numRef: '2', metadata: { orderCode: 'probe-pn', origen: 'pey-probe' } };
+    if (bankAccountId) pnBody.bankAccountId = bankAccountId;
+    show('POST /codi/pn', await request('POST', '/codi/pn', pnBody));
+    console.log(`\nRevisa la app bancaria ligada al ${phoneNumber.slice(0, 2)}••••${phoneNumber.slice(-4)}: debe aparecer un cobro CoDi de $0.01.`);
+  }
 
   const body = { amount: 0.01, concept: 'Prueba CobraYa', expiration: 600, numRef: '1', generateImage: true, metadata: { orderCode: 'probe', origen: 'pey-probe' } };
   if (bankAccountId) body.bankAccountId = bankAccountId;

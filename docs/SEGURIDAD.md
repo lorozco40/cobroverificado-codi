@@ -36,7 +36,7 @@ Modelo de amenazas y controles de CobraYa. Principio guía: **no custodiamos din
 | 20 | Vendedor que cobra y no entrega (riesgo para el comprador) | Código de entrega visible solo para el dispositivo comprador (cookie HttpOnly; el vendedor con sesión no lo reclama); el vendedor lo captura con máx. 5 intentos; reclamo ligado al pago (15 días); reputación pública; suspensión con 3 reclamos; comprobante con evidencia | `protection.js` |
 | 17 | Fuga por encabezados | `Referrer-Policy: no-referrer`, sin `X-Powered-By`, HSTS en HTTPS, `nosniff`, `X-Frame-Options: DENY` | `security.js` |
 
-Todas estas reglas tienen pruebas automatizadas en `test/` (44 pruebas).
+Todas estas reglas tienen pruebas automatizadas en `test/` (47 pruebas).
 
 ## Lo que falta para producción
 

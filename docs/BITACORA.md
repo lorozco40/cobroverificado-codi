@@ -123,7 +123,20 @@
 4. **Reputación visible antes de pagar** (ventas verificadas, entregas confirmadas, reclamos abiertos) y comprobante con evidencia para Profeco.
 5. La custodia en garantía (escrow) con un socio regulado queda en el roadmap.
 
-**Hecho**: 44 pruebas.
+**Hecho**: 47 pruebas.
+
+## Sesión: atacar las debilidades del eje antifraude
+
+**Por qué.** Al analizar ventajas y desventajas quedaron cuatro debilidades: el comprador arriesga todo por adelantado, el cobro vencía en 10 minutos, mucha gente no conoce CoDi y el push al celular no está probado contra Pey real. La adopción depende de estabilidad, seguridad y bajo costo (referente: Mercado Pago).
+
+**Decisiones**
+
+1. **Anticipo + resto contra entrega:** el cobro del resto solo se genera con el anticipo verificado, es idempotente y lleva el código de entrega; el anticipo no lo lleva.
+2. **Vigencia elegible** (10 min, 1 h por defecto en el modo vendedor, 24 h, 3 días); el push usa el tiempo que le queda al cobro.
+3. **Guía CoDi de 30 segundos** unificada en la página de pago y botón para que otra persona pague.
+4. **Respaldo si el push falla:** mensaje con QR descargable y compartir. `pey:probe --push` para probarlo con $0.01.
+
+**Hecho**: 47 pruebas.
 
 ---
 

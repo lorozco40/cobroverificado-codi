@@ -93,3 +93,14 @@
     if (isStatic) sim.textContent = '✅ Pago simulado de $50 registrado';
   });
 })();
+
+// Respaldo para quien no tiene CoDi: compartir el cobro con alguien de confianza que pague por él.
+const shareLink = document.getElementById('shareLink');
+if (shareLink) shareLink.addEventListener('click', async () => {
+  const url = shareLink.dataset.url;
+  const msgEl = document.getElementById('shareMsg');
+  try {
+    if (navigator.share) await navigator.share({ title: 'Cobro CoDi', text: '¿Me ayudas a pagar este cobro con CoDi desde tu app bancaria?', url });
+    else { await navigator.clipboard.writeText(url); msgEl.textContent = 'Link copiado'; }
+  } catch { /* el usuario canceló */ }
+});

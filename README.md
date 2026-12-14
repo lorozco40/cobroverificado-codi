@@ -25,6 +25,19 @@ Proyecto para el **Hackatón México de Pey** · CoDi® vía la [API de Pey](htt
 |---|---|
 | ![Código](docs/img/comprador-codigo.png) | ![Captura](docs/img/vendedor-codigo.png) |
 
+**Y atacamos de frente sus puntos débiles:**
+
+| Debilidad | Qué hace CobraYa |
+|---|---|
+| El comprador arriesga todo su dinero por adelantado y CoDi no tiene contracargo | **Anticipo + resto contra entrega:** el vendedor cobra un anticipo, y el resto lo genera frente al cliente, que paga con el producto en la mano. El código de entrega va en el pago final. |
+| El cobro vencía en 10 minutos y en redes el cliente no siempre paga al instante | **Vigencia elegible:** 10 minutos, 1 hora (por defecto), 24 horas o 3 días. |
+| Mucha gente nunca ha usado CoDi | **Guía de 30 segundos** en la página de pago, **cobro directo a su app** por celular, **descarga del QR** para abrirlo desde la galería, y **"pídele a alguien que lo pague"** con un botón de compartir. |
+| El cobro push al celular no se ha probado contra Pey real | `npm run pey:probe -- --push <celular>` lo prueba con $0.01, y si Pey falla al enviarlo, la página ofrece el QR y compartir en vez de dejar atorado al comprador. |
+
+| Vendedor: anticipo y vigencia | Anticipo verificado: cobrar el resto al entregar | Comprador: guía CoDi y aviso de anticipo |
+|---|---|---|
+| ![Anticipo](docs/img/vender-anticipo.png) | ![Resto](docs/img/anticipo-verificado.png) | ![Comprador](docs/img/comprador-anticipo.png) |
+
 **Por qué importa (datos en [JUSTIFICACION.md](docs/JUSTIFICACION.md)):** el 54 % de quienes compran por redes en México prefiere pagar con transferencia; la Policía Cibernética de la CDMX alertó sobre el fraude del "depósito fantasma" contra vendedores; y desde el 14 de diciembre de 2026 todas las apps bancarias permiten transferir con el celular, así que habrá más transferencias que verificar.
 
 **El mismo principio, otras puertas:** boletos de evento que solo se emiten con pago verificado y se validan una vez en la entrada, links de pago para anticipos y una tienda con checkout. El bot de WhatsApp para automatizar todo está implementado y queda como siguiente fase.
@@ -64,7 +77,7 @@ Pey **no tiene sandbox** todavía (lo indica su documentación), así que hay tr
 
 | Nivel | Cómo | Qué valida |
 |---|---|---|
-| 1. Pruebas automáticas | `npm test` (44 pruebas) | Boletos que solo se emiten al pagar, puerta de un solo uso, cupo, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
+| 1. Pruebas automáticas | `npm test` (47 pruebas) | Boletos que solo se emiten al pagar, puerta de un solo uso, cupo, webhooks firmados, parciales, dobles, rechazos, expiración, links, WhatsApp, seguridad HTTP |
 | 2. Modo demo | `npm start` sin `PEY_API_KEY` | Flujo completo de punta a punta con pagos simulados |
 | 3. Prueba real | `npm run pey:probe` con `PEY_API_KEY` | Llamadas reales a `api.pey.mx` con un QR de **$0.01** (como recomienda Pey) y la CLABE de prueba `012180015826225713`, que se activa al instante |
 
@@ -147,7 +160,7 @@ src/
   crypto.js          AES-256-GCM para CLABE y teléfonos
   ai.js              catálogo y pedidos con LLM o reglas en español
   app.js · views.js  rutas y HTML (CSP estricta, JS en /public)
-test/                44 pruebas (node --test)
+test/                47 pruebas (node --test)
 deploy/              droplet: Node 22 + Caddy (HTTPS) + systemd
 docs/                justificación, arquitectura, seguridad, negocio, demo, bitácora
 ```

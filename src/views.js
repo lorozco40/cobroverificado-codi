@@ -1,6 +1,7 @@
 // Vistas HTML renderizadas en servidor. Sin scripts en línea: el JS vive en /static y la CSP solo permite 'self'.
 import { escapeHtml as h, money } from './utils.js';
 import { config, isMock } from './config.js';
+import { EXPIRATIONS } from './orders.js';
 
 const css = `
 :root{--bg:#f6f7f9;--card:#fff;--ink:#14161a;--muted:#5d6470;--brand:#0f9d58;--brand2:#0b7a44;--line:#e3e6ea;--warn:#b26a00}
@@ -153,10 +154,13 @@ export function payPage(order, merchant, { simulate = isMock(), tickets = [], ev
   ${isProtected && claimedElsewhere ? '<p class="alert small">⚠️ Este cobro ya se abrió como comprador en otro dispositivo. Si no fuiste tú, no pagues y avisa al vendedor.</p>' : ''}
   ${isProtected && rep ? `<div class="small" style="background:#f6f2ff;border-radius:10px;padding:10px;text-align:left;margin-bottom:8px">🛡️ <b>Tu protección como comprador</b><br>
    Vendedor: <b>${h(merchant.name)}</b> ${rep.verified ? '<span class="badge ACTIVE">✔ Verificado</span>' : '<span class="badge">Nuevo</span>'} · ${rep.sales} ventas verificadas · ${rep.delivered} entregas confirmadas · ${rep.open_disputes} reclamos abiertos<br>
-   Al pagar recibirás un <b>código de entrega</b>: dáselo al vendedor solo cuando tengas tu producto. Si no te entrega, puedes reclamar aquí durante 15 días y queda registrado.</div>` : ''}
+   ${order.balance_amount > 0 ? 'En el pago final recibirás' : 'Al pagar recibirás'} un <b>código de entrega</b>: dáselo al vendedor solo cuando tengas tu producto. Si no te entrega, puedes reclamar aquí durante 15 días y queda registrado.</div>` : ''}
   <p class="small" style="background:#f1f3f5;border-radius:10px;padding:10px;text-align:left">🔎 <b>Antes de autorizar, verifica en tu app:</b><br>
    Beneficiario: <b>${h(merchant.owner_name)}</b>${order.num_ref ? `<br>Referencia: <b>${h(order.num_ref)}</b>` : ''}<br>Concepto: <b>${h(order.concept)}</b>${isStatic ? '' : `<br>Monto: <b>${money(order.total - order.amount_paid)}</b>`}<br>
    <span class="muted">Si el nombre no coincide, no pagues.</span></p>
+  ${order.balance_amount > 0 ? `<p class="small" style="background:#fff7e6;border-radius:10px;padding:10px;text-align:left">💰 <b>Esto es solo el anticipo.</b> El resto (<b>${money(order.balance_amount)}</b>) lo pagas al recibir tu producto, con otro cobro verificado.</p>` : ''}
+  ${order.parent_code ? '<p class="small" style="background:#eef7f1;border-radius:10px;padding:10px;text-align:left">📦 <b>Pago final contra entrega.</b> Revisa tu producto antes de autorizar.</p>' : ''}
+  ${isStatic ? '' : codiHelp(order)}
   <p id="partial" class="err" ${order.status === 'PARTIAL' ? '' : 'hidden'}>Recibimos ${money(order.amount_paid)}. Faltan <b id="remaining">${money(remaining)}</b>.</p>
   ${event ? '<p class="small">🎟️ Tu boleto se emite <b>en cuanto Pey confirme el pago</b>. No cierres esta página.</p>' : ''}
   ${isStatic ? '' : `<p class="muted">Esperando confirmación… <span id="timer"></span></p>
@@ -177,7 +181,7 @@ export function payPage(order, merchant, { simulate = isMock(), tickets = [], ev
  <div id="expired" ${order.status === 'EXPIRED' ? '' : 'hidden'}><p class="err">Este cobro venció.</p><a class="btn" href="/t/${h(merchant.slug)}">Hacer un pedido nuevo</a></div>
 </div>
 ${lines ? `<div class="card"><table>${lines}<tr><td><b>Total</b></td><td style="text-align:right"><b>${money(order.total)}</b></td></tr></table></div>` : ''}
-${order.status === 'PAID' ? '' : `<div id="guide">${codiGuide}</div>`}`, { scripts: ['pay.js'] });
+${order.status === 'PAID' || !isStatic ? '' : `<div id="guide">${codiGuide}</div>`}`, { scripts: ['pay.js'] });
 }
 
 const EVT_ES = { 'codi.qr.payment_received': 'Pago QR recibido', 'codi.pn.payment_received': 'Pago push recibido', 'payment_link.status_updated': 'Link actualizado' };
@@ -331,6 +335,19 @@ ${ev ? `<div class="grid">
  <p class="muted small">Código y documentación en el repositorio del proyecto (README, docs/PUESTA-EN-MARCHA.md).</p></div>`);
 }
 
+function codiHelp(order) {
+  return `<details class="small" style="text-align:left;background:#f1f3f5;border-radius:10px;padding:10px;margin-bottom:8px">
+   <summary><b>¿Primera vez con CoDi?</b> Toma 30 segundos</summary>
+   <ol style="margin:6px 0 0 18px;padding:0">
+    <li>Abre la app de tu banco (BBVA, Banorte, Santander, Banamex, etc.) y busca <b>CoDi</b> o <b>Pagar con QR</b>. En algunas apps está dentro de "Transferir".</li>
+    <li>Escanea el código (o ábrelo desde tu galería si lo descargaste). Si te llegó un cobro a tu celular, aparece como notificación en tu app.</li>
+    <li>Confirma el beneficiario y el monto, y autoriza con tu NIP o huella. No das tarjeta ni datos bancarios, y no pagas comisión.</li>
+   </ol>
+   <p style="margin:8px 0 0">¿Tu banco no tiene CoDi o no lo encuentras? Pídele a alguien de confianza que lo pague por ti:
+    <button class="btn alt sm" id="shareLink" type="button" data-url="${h(`${config.baseUrl}/p/${order.code}`)}">Compartir este cobro</button> <span id="shareMsg" class="ok"></span></p>
+  </details>`;
+}
+
 function buyerProtectionBox(o, merchant, isBuyer) {
   const evidence = `<table class="small" style="text-align:left;margin-top:10px">
     <tr><td>Beneficiario (titular registrado ante Banxico)</td><td><b>${h(merchant.owner_name)}</b></td></tr>
@@ -340,6 +357,14 @@ function buyerProtectionBox(o, merchant, isBuyer) {
     ${o.dispute_status ? `<tr><td>Reclamo</td><td><b>${o.dispute_status === 'OPEN' ? 'Abierto' : 'Resuelto'}</b> · ${h(o.dispute_reason)}</td></tr>` : ''}</table>`;
   if (!isBuyer) return `<details style="margin-top:10px"><summary class="small">Comprobante</summary>${evidence}</details>`;
   if (o.delivered_at) return `<div class="card" style="background:#eef7f1">✅ <b>Entrega confirmada.</b>${evidence}</div>`;
+  const disputeForm = o.dispute_status === 'OPEN' ? '<p class="err small">Tu reclamo está abierto; el vendedor ya fue notificado.</p>' : `
+   <details><summary class="small">No me entregaron o hay un problema</summary>
+    <textarea id="disputeReason" rows="3" maxlength="500" placeholder="¿Qué pasó?"></textarea>
+    <button class="btn danger sm" id="disputeBtn">Abrir reclamo</button></details>`;
+  if (o.balance_amount > 0) return `<div class="card" style="background:#fff7e6;text-align:center">
+   <b>💰 Anticipo verificado</b>
+   <p class="small">Cuando recibas tu producto pagarás el resto (<b>${money(o.balance_amount)}</b>) con otro cobro; ahí obtienes tu código de entrega. Solo arriesgaste el anticipo.</p>
+   ${disputeForm}<span id="protMsg" class="small"></span>${evidence}</div>`;
   return `<div class="card" style="background:#f6f2ff;text-align:center">
    <div class="small muted">Tu código de entrega</div>
    <div style="font-size:44px;font-weight:900;letter-spacing:10px">${h(o.delivery_pin)}</div>
@@ -363,11 +388,23 @@ export function sellPage(merchant, { csrf, error, values = {}, recent = [] } = {
   <label>Monto</label><input name="amount" type="number" step="0.01" min="1" required inputmode="decimal" value="${h(values.amount)}" style="font-size:28px;font-weight:800">
   <label>¿Qué vendes?</label><input name="concept" maxlength="30" required placeholder="Bicicleta rodada 26" value="${h(values.concept)}">
   <label>Cliente (opcional)</label><input name="customer" maxlength="20" placeholder="Juan" value="${h(values.customer)}">
+  <label>¿Cómo te paga?</label>
+  <select name="modo" id="modo">
+   <option value="completo" ${values.modo !== 'anticipo' ? 'selected' : ''}>Todo ahora</option>
+   <option value="anticipo" ${values.modo === 'anticipo' ? 'selected' : ''}>Anticipo ahora + resto contra entrega</option>
+  </select>
+  <div id="anticipoBox" ${values.modo === 'anticipo' ? '' : 'hidden'}>
+   <label>Anticipo</label><input name="anticipo" type="number" step="0.01" min="1" inputmode="decimal" placeholder="Ej. 30% del total" value="${h(values.anticipo)}">
+   <p class="small muted" style="margin-top:0">El comprador arriesga solo el anticipo; el resto lo paga con el producto en la mano y tú entregas cuando se ponga verde.</p>
+  </div>
+  <label>Vigencia del cobro</label>
+  <select name="vigencia">${Object.entries(EXPIRATIONS).map(([sec, label]) => `<option value="${sec}" ${String(values.vigencia || 3600) === sec ? 'selected' : ''}>${label}</option>`).join('')}</select>
+  <p class="small muted" style="margin-top:0">Para ventas por redes conviene 1 hora o más: el cliente no siempre paga al instante.</p>
   <button class="btn" style="width:100%;font-size:18px">Generar cobro CoDi</button>
  </form>
 </div>
 ${recent.length ? `<div class="card" style="max-width:520px;margin:14px auto"><h2>Últimos cobros</h2><table>${recent.map((o) => `<tr><td><a href="/panel/cobro/${h(o.code)}">${h(o.concept)}</a></td><td>${money(o.total)}</td><td><span class="badge ${h(o.status)}">${STATUS_ES[o.status] || h(o.status)}</span></td></tr>`).join('')}</table></div>` : ''}`,
-  { nav: '<a href="/panel">Mi panel</a>' });
+  { nav: '<a href="/panel">Mi panel</a>', scripts: ['sell.js'] });
 }
 
 export function sellerChargePage(order, merchant, { simulate, csrf, flash } = {}) {
@@ -396,10 +433,18 @@ export function sellerChargePage(order, merchant, { simulate, csrf, flash } = {}
   ${flash ? `<p class="ok">${h(flash)}</p>` : ''}
   ${paid && order.dispute_status === 'OPEN' ? `<div class="alert" style="text-align:left">⚠️ <b>Reclamo del comprador:</b> ${h(order.dispute_reason)}
     <form method="post" action="/panel/cobro/${h(order.code)}/resolver" style="margin-top:6px">${csrfField(csrf)}<button class="btn alt sm">Marcar como resuelto</button></form></div>` : ''}
-  ${paid && !order.delivered_at ? `<div style="background:#f6f2ff;border-radius:12px;padding:12px">
+  ${paid && !order.delivered_at && !(order.balance_amount > 0) ? `<div style="background:#f6f2ff;border-radius:12px;padding:12px">
     <b>Al entregar, pide al comprador su código de 4 dígitos</b><br><span class="small muted">Es tu prueba de entrega.</span>
     <form method="post" action="/panel/cobro/${h(order.code)}/entregar" class="row" style="gap:6px;margin-top:8px;max-width:320px;margin-left:auto;margin-right:auto">${csrfField(csrf)}
      <input name="pin" inputmode="numeric" maxlength="4" required placeholder="0000" style="margin:0;font-size:22px;text-align:center;letter-spacing:6px"><button class="btn" style="flex:0">Entregado</button></form></div>` : ''}
+  ${order.parent_code ? `<p class="small" style="background:#eef7f1;border-radius:10px;padding:8px">Resto contra entrega del <a href="/panel/cobro/${h(order.parent_code)}">anticipo ya verificado</a>. Entrega cuando esta pantalla se ponga verde.</p>` : ''}
+  ${order.balance_amount > 0 ? `<div style="background:#fff7e6;border-radius:12px;padding:12px;margin:8px 0">
+    <b>💰 Anticipo de ${money(order.total)}</b> · resto contra entrega: <b>${money(order.balance_amount)}</b><br>
+    ${!paid ? '<span class="small muted">Cuando llegue el anticipo podrás generar el cobro del resto.</span>'
+      : order.balance_code ? `<a class="btn sm" href="/panel/cobro/${h(order.balance_code)}">Ver cobro del resto</a>`
+      : `<form method="post" action="/panel/cobro/${h(order.code)}/resto" style="margin-top:6px">${csrfField(csrf)}<button class="btn">Cobrar el resto al entregar (${money(order.balance_amount)})</button></form>
+         <span class="small muted">Genéralo frente al cliente: paga con el producto en la mano.</span>`}
+  </div>` : ''}
   ${order.delivered_at ? `<p class="ok">📦 Entregado ${h(localTime(order.delivered_at))} · ${order.delivered_by === 'PIN' ? 'código del comprador verificado' : 'confirmado por el comprador'}</p>` : ''}
  </div>
  <p style="text-align:center"><a class="btn alt" href="/panel/vender">+ Nuevo cobro</a> <a class="btn alt" href="/panel">Panel</a></p>

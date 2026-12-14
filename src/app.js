@@ -257,7 +257,9 @@ export function createApp({ whatsapp } = {}) {
       const r = await O.sendPushForOrder(o, req.body.phone);
       res.json({ ok: true, last4: r.order.customer_phone_last4 });
     } catch (e) {
-      res.status(e instanceof M.ValidationError ? 400 : 502).json({ error: errMessage(e) });
+      if (e instanceof M.ValidationError) return res.status(400).json({ error: errMessage(e) });
+      // Respaldo: si Pey no pudo enviar el push, el comprador no se queda atorado.
+      res.status(502).json({ error: 'No pudimos enviar el cobro a tu celular. Descarga el QR y ábrelo desde tu app bancaria, o comparte este link con quien vaya a pagar.' });
     }
   });
 
@@ -362,8 +364,19 @@ export function createApp({ whatsapp } = {}) {
 
   app.post('/panel/cobro', auth, async (req, res) => {
     try {
-      const concept = [req.body.concept, req.body.customer].map((x) => String(x || '').trim()).filter(Boolean).join(' - ') || undefined;
-      const o = await O.createOrder({ merchantId: req.merchant.id, amount: req.body.amount, concept, channel: 'vendedor' });
+      const what = String(req.body.concept || '').trim();
+      const total = Number(req.body.amount);
+      const opts = { merchantId: req.merchant.id, channel: 'vendedor', expirationSeconds: req.body.vigencia };
+      let o;
+      if (req.body.modo === 'anticipo') {
+        const dep = Number(req.body.anticipo);
+        if (!(dep >= 1) || !(dep < total)) throw new M.ValidationError('El anticipo debe ser de al menos $1 y menor que el total');
+        const concept = [`Anticipo ${what}`, req.body.customer].map((x) => String(x || '').trim()).filter(Boolean).join(' - ');
+        o = await O.createOrder({ ...opts, amount: dep, concept, balanceAmount: total - dep });
+      } else {
+        const concept = [what, req.body.customer].map((x) => String(x || '').trim()).filter(Boolean).join(' - ') || undefined;
+        o = await O.createOrder({ ...opts, amount: total, concept });
+      }
       res.redirect(303, `/panel/cobro/${o.code}`);
     } catch (e) {
       if (req.get('referer')?.includes('/panel/vender')) return res.status(400).send(V.sellPage(req.merchant, { csrf: req.csrf, error: errMessage(e), values: req.body, recent: [] }));
@@ -378,6 +391,9 @@ export function createApp({ whatsapp } = {}) {
   });
   app.post('/panel/cobro/:code/entregar', auth, (req, res) => {
     try { P.confirmDeliveryWithPin(req.merchant.id, req.params.code, req.body.pin); res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent('Entrega confirmada con el código del comprador')}`); } catch (e) { res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent(errMessage(e))}`); }
+  });
+  app.post('/panel/cobro/:code/resto', auth, async (req, res) => {
+    try { const b = await O.createBalanceCharge(req.merchant.id, req.params.code); res.redirect(303, `/panel/cobro/${b.code}`); } catch (e) { res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent(errMessage(e))}`); }
   });
   app.post('/panel/cobro/:code/resolver', auth, (req, res) => {
     try { P.resolveDispute(req.merchant.id, req.params.code); res.redirect(303, `/panel/cobro/${req.params.code}?ok=${encodeURIComponent('Reclamo marcado como resuelto')}`); } catch (e) { back(res, errMessage(e)); }

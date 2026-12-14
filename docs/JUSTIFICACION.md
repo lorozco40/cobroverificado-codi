@@ -85,6 +85,17 @@ Desde el 14 de diciembre de 2026 entran en vigor las Circulares 9/2026 y 10/2026
 - **Nuestra tesis:** CoDi no falló por la tecnología sino por la **distribución y la experiencia**. El comercio necesitaba la app de su banco, generar el QR a mano y confirmar el pago él mismo. CobraYa pone CoDi **donde ya ocurre la venta (WhatsApp)** y lo vuelve automático.
 - **El momento es favorable:** Banxico anunció en 2026 una reforma regulatoria para simplificar los pagos digitales y declaró prioritaria la adopción de CoDi y DiMo en comercios (Bloomberg Línea). La ABM evalúa integrar CoDi y DiMo.
 
+## Cómo se gana la adopción: estabilidad, seguridad y bajo costo
+
+Nuestro referente es **Mercado Pago**: se adoptó porque cobrar era fácil, confiable y el vendedor sabía al instante que el dinero era real. CobraYa compite en esos tres frentes:
+
+- **Bajo costo.** Ejemplo: una venta de $3,000 con link de Mercado Pago (3.49 % + $4 + IVA) le cuesta al vendedor unos **$126**. CoDi no cobra comisión al comprador ni al vendedor por parte de Banxico; el costo de CobraYa depende de la tarifa por operación de Pey (por confirmar) y del plan del vendedor.
+- **Seguridad para ambos.** El vendedor no entrega con capturas (webhook firmado de Pey). El comprador ve al titular real, la reputación del vendedor y, con **anticipo + resto contra entrega**, solo arriesga una parte hasta tener el producto.
+- **Estabilidad.** Pagos idempotentes, conciliación con "Ya pagué", manejo de pagos parciales, vencidos y fallidos, respaldo cuando el push falla y 47 pruebas automáticas.
+- **Fricción mínima para quien no conoce CoDi.** Guía de 30 segundos, cobro directo a su app, QR descargable y la opción de que alguien de confianza pague por él.
+
+**Diferenciador frente a otros proyectos del hackatón.** Los ejemplos de la convocatoria (checkout, reservas, eventos) llevarán a muchos equipos a lo mismo. Nosotros anclamos en un **fraude documentado que afecta a millones de vendedores por redes**, el depósito fantasma, y protegemos también al comprador. Los boletos de evento quedan como un caso más del mismo principio.
+
 ## ¿Existe algo similar?
 
 | Solución | Qué hace | Qué le falta frente a CobraYa |

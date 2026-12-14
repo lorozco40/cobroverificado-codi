@@ -71,7 +71,14 @@ async function qrDataUrl(peyRes, fallback) {
  * Crea un pedido (kind ORDER con items, o CHARGE con monto) y su cobro CoDi.
  * method: 'QR' (se escanea) o 'PN' (push al celular). customerId: chat o IP para límites (se guarda como HMAC).
  */
-export async function createOrder({ merchantId, items, amount, concept, method = 'QR', phone, channel = 'web', customerChatId, customerId }) {
+/** Vigencias que el vendedor puede elegir (segundos). Pey exige mínimo 360. */
+export const EXPIRATIONS = { 600: '10 minutos', 3600: '1 hora', 86400: '24 horas', 259200: '3 días' };
+export function pickExpiration(v) {
+  const n = Number(v);
+  return EXPIRATIONS[n] ? n : config.pey.qrExpirationSeconds;
+}
+
+export async function createOrder({ merchantId, items, amount, concept, method = 'QR', phone, channel = 'web', customerChatId, customerId, expirationSeconds, balanceAmount, parentCode }) {
   const merchant = getMerchantById(merchantId);
   const blocked = cannotSell(merchant);
   if (blocked) throw new ValidationError(blocked);
@@ -99,17 +106,20 @@ export async function createOrder({ merchantId, items, amount, concept, method =
 
   const code = randomToken(9);
   const finalConcept = conceptFor(merchant, lines, concept);
-  const expiresAt = new Date(Date.now() + config.pey.qrExpirationSeconds * 1000).toISOString();
+  const expiration = pickExpiration(expirationSeconds);
+  const expiresAt = new Date(Date.now() + expiration * 1000).toISOString();
+  const balance = balanceAmount ? round2(balanceAmount) : null;
+  if (balance !== null && !(balance >= 1)) throw new ValidationError('El resto contra entrega debe ser de al menos $1');
   const info = db().prepare(`INSERT INTO orders (code, merchant_id, kind, items_json, total, concept, channel, method, customer_chat_id,
-      customer_phone_enc, customer_phone_last4, customer_key, expires_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      customer_phone_enc, customer_phone_last4, customer_key, expires_at, balance_amount, parent_code)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(code, merchantId, kind, JSON.stringify(lines), total, finalConcept, channel, method, customerChatId ? String(customerChatId) : null,
-      phone ? encrypt(phone) : null, phone ? phone.slice(-4) : null, customerKey, expiresAt);
+      phone ? encrypt(phone) : null, phone ? phone.slice(-4) : null, customerKey, expiresAt, balance, parentCode || null);
   const orderId = Number(info.lastInsertRowid);
   const numRef = String(orderId % 10_000_000); // Pey: numRef de 1 a 7 dígitos
 
   try {
-    const common = { amount: total, concept: finalConcept, numRef, bankAccountId: merchant.bank_account_id, metadata: { orderCode: code, merchant: merchant.slug, channel } };
+    const common = { amount: total, concept: finalConcept, numRef, expiration, bankAccountId: merchant.bank_account_id, metadata: { orderCode: code, merchant: merchant.slug, channel } };
     let peyRes;
     let qrImage = null;
     if (method === 'PN') {
@@ -165,12 +175,32 @@ export async function sendPushForOrder(order, phone) {
   const merchant = getMerchantById(o.merchant_id);
   const res = await pey.sendCodiPush({
     amount: o.total - o.amount_paid, concept: o.concept, numRef: o.num_ref, bankAccountId: merchant.bank_account_id, phoneNumber: phone,
+    expiration: Math.max(360, Math.floor((new Date(o.expires_at).getTime() - Date.now()) / 1000)),
     metadata: { orderCode: o.code, merchant: merchant.slug, channel: o.channel },
   });
   // Conservamos el QR por si el comprador prefiere escanearlo; el webhook se concilia por orderCode o numRef.
   db().prepare("UPDATE orders SET method = 'PN', customer_phone_enc = ?, customer_phone_last4 = ?, customer_key = COALESCE(customer_key, ?) WHERE id = ?")
     .run(encrypt(phone), phone.slice(-4), phoneKey, o.id);
   return { pushId: res.id, order: getOrderById(o.id) };
+}
+
+/**
+ * Anticipo + resto contra entrega: cuando el anticipo ya está verificado, genera el cobro del resto
+ * para que el comprador lo pague con el producto en la mano (y el vendedor entregue al verlo en verde).
+ */
+export async function createBalanceCharge(merchantId, parentCode) {
+  const p = getOrderByCode(parentCode);
+  if (!p || p.merchant_id !== merchantId) throw new ValidationError('Cobro no encontrado');
+  if (!(p.balance_amount > 0)) throw new ValidationError('Este cobro no tiene resto pendiente');
+  if (p.status !== 'PAID') throw new ValidationError('Primero debe confirmarse el anticipo');
+  if (p.balance_code) {
+    const b = getOrderByCode(p.balance_code);
+    if (b && ['PENDING', 'PARTIAL', 'PAID'].includes(b.status) && !(b.status === 'PENDING' && b.expires_at < new Date().toISOString())) return b;
+  }
+  const base = p.concept.replace(/^Anticipo\s+/i, '');
+  const b = await createOrder({ merchantId, amount: p.balance_amount, concept: truncateConcept(`Resto ${base}`), channel: p.channel, parentCode: p.code, expirationSeconds: 600 });
+  db().prepare('UPDATE orders SET balance_code = ? WHERE id = ?').run(b.code, p.id);
+  return b;
 }
 
 export const getOrderById = (id) => db().prepare('SELECT * FROM orders WHERE id = ?').get(id);

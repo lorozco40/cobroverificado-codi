@@ -213,4 +213,9 @@ function migrate(d) {
       UNIQUE (merchant_id, reporter_key)
     );
   `);
+  // Columnas agregadas después del MVP (idempotente en bases existentes).
+  const have = new Set(d.prepare('PRAGMA table_info(orders)').all().map((c) => c.name));
+  for (const [col, type] of [['balance_amount', 'REAL'], ['balance_code', 'TEXT'], ['parent_code', 'TEXT']]) {
+    if (!have.has(col)) d.exec(`ALTER TABLE orders ADD COLUMN ${col} ${type}`);
+  }
 }

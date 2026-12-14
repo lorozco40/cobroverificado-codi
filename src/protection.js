@@ -16,7 +16,8 @@ export const DISPUTE_WINDOW_DAYS = 15;
 
 // Al confirmarse el pago se genera el código de entrega (solo cobros con entrega; no QR de mostrador ni boletos).
 onOrderPaid((order) => {
-  if (!PROTECTED_KINDS.includes(order.kind) || order.event_id || order.delivery_pin) return;
+  // En un anticipo no hay entrega todavía: el código va en el cobro del resto.
+  if (!PROTECTED_KINDS.includes(order.kind) || order.event_id || order.delivery_pin || order.balance_amount > 0) return;
   const pin = String(crypto.randomInt(0, 10_000)).padStart(4, '0');
   const tx = db().prepare('SELECT transaction_id FROM payments WHERE order_id = ? ORDER BY id DESC').get(order.id)?.transaction_id || null;
   db().prepare('UPDATE orders SET delivery_pin = ?, transaction_ref = ? WHERE id = ?').run(pin, tx, order.id);
