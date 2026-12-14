@@ -1,0 +1,25 @@
+{
+  "name": "cobraya",
+  "version": "1.0.0",
+  "description": "Cobros CoDi para pequeños negocios: tienda con links de pago y bot de ventas con IA (API de Pey)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "dev": "node --no-warnings --watch src/server.js",
+    "test": "node --no-warnings --test test/*.test.js",
+    "seed": "node --no-warnings src/seed.js"
+  },
+  "author": "Luis Alberto Orozco Arias",
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "grammy": "^1.48.0",
+    "qrcode": "^1.5.4",
+    "standardwebhooks": "^1.4.2"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  }
+}
