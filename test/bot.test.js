@@ -6,6 +6,7 @@ import { config } from '../src/config.js';
 config.pey.apiKey = '';
 config.ai.provider = 'none';
 config.telegram.botUsername = 'CobraYaBot';
+config.appSecret = 'secreto-de-pruebas';
 const { resetDb, getDb } = await import('../src/db.js');
 const { buildBot } = await import('../src/bot.js');
 
@@ -32,6 +33,11 @@ test('comercio se da de alta y comprador paga por el bot', async () => {
   await msg(SELLER, 'Luis Orozco');
   await cb(SELLER, 'testclabe');
   await msg(SELLER, 'tacos de pastor a $25, gringas $60, agua de horchata 20');
+  assert.match(last(SELLER).text, /Lo publico/);
+  assert.equal(getDb().prepare('SELECT COUNT(*) n FROM products').get().n, 0); // aún no se publica
+  await msg(SELLER, 'gringas a 65');                                              // corrección antes de publicar
+  assert.match(last(SELLER).text, /Gringas — \$65\.00/);
+  await cb(SELLER, 'cat:ok');
   assert.equal(getDb().prepare('SELECT COUNT(*) n FROM products').get().n, 3);
 
   await msg(BUYER, '/start t_tacos-don-luis');
@@ -45,4 +51,20 @@ test('comercio se da de alta y comprador paga por el bot', async () => {
   await new Promise((r) => setTimeout(r, 50));
   assert.match(last(BUYER).text, /Pago recibido/);
   assert.match(last(SELLER).text, /Venta cobrada: \$95\.00/);
+
+  // El comercio marca el pedido como listo y el cliente recibe aviso.
+  await cb(SELLER, `ful:${code}:READY`);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.match(last(BUYER).text, /ya está listo/);
+
+  // Cambio de precio platicando y cierre de tienda.
+  await msg(SELLER, '/precio pastor 28');
+  assert.match(last(SELLER).text, /\$28\.00/);
+  await msg(SELLER, '/cerrar');
+  await msg(BUYER, 'quiero 2 de pastor');
+  assert.match(last(BUYER).text, /cerrado/);
+
+  // Link mágico al panel.
+  await msg(SELLER, '/panel');
+  assert.match(last(SELLER).text, /\/entrar\/m\//);
 });

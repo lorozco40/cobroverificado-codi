@@ -68,7 +68,7 @@ sequenceDiagram
 | Consultar activación | `GET /bank-account/{id}` | `codiStatus`: PENDING, PROCESSING, ACTIVE, ERROR |
 | Cobro con QR | `POST /codi/qr` | `amount`, `concept` (≤40), `expiration` (≥360 s), `numRef` (1–7 dígitos), `generateImage`, `bankAccountId`, `metadata` |
 | Cobro push al celular | `POST /codi/pn` | `amount` (≤ $1,000,000), `phoneNumber` (10 dígitos), resto igual |
-| Respaldo de conciliación | `GET /transaction/codi/qr/{id}` | Por si un webhook no llega (pendiente de usar) |
+| Respaldo de conciliación | `GET /transaction/codi/qr/{id}` | Botón "Ya pagué": consulta los pagos del QR si el webhook no llegó |
 | Webhooks | `codi.qr.payment_received`, `codi.pn.payment_received`, `payment_link.status_updated`, cuenta bancaria actualizada | Firmados con Standard Webhooks; `webhook-id` sirve para deduplicar |
 
 Autenticación: `Authorization: Bearer <PEY_API_KEY>`. Base: `https://api.pey.mx` (no hay sandbox).
@@ -79,67 +79,87 @@ Autenticación: `Authorization: Bearer <PEY_API_KEY>`. Base: `https://api.pey.mx
 - Si la `metadata` que mandamos al crear el QR regresa como `metadata.externalMetadata` en el webhook. El código busca en ambas y, como respaldo, por id del QR y por `numRef` + cuenta.
 - Que una sola API key pueda registrar y cobrar a nombre de varias cuentas (`bankAccountId`). Así lo sugiere la API, pero hay que confirmar los términos comerciales para un modelo de plataforma.
 
+## Estados de un pedido
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING: se crea el cobro CoDi
+  PENDING --> PARTIAL: pago menor al total
+  PARTIAL --> PAID: se completa el monto
+  PENDING --> PAID: pago completo
+  PENDING --> EXPIRED: vence sin pago (10 min)
+  EXPIRED --> PAID: llega un pago tardío (el banco ya lo aceptó)
+  PAID --> PAID: pago extra → alerta al comercio para devolver
+  PENDING --> FAILED: Pey rechaza el cobro
+```
+
+Entrega (solo pedidos pagados, solo avanza): `NEW → PREPARING → READY → DELIVERED`, con aviso al cliente en cada paso.
+
+El **QR de mostrador** (`kind = STATIC`) es de monto abierto y no vence: cada pago se registra como una venta independiente en `payments`.
+
 ## Modelo de datos
 
 ```mermaid
 erDiagram
   merchants ||--o{ products : tiene
   merchants ||--o{ orders : cobra
+  orders ||--o{ payments : recibe
+  merchants ||--o{ sessions : abre
+  merchants ||--o{ login_codes : solicita
+  merchants ||--o{ reports : recibe
   merchants {
     int id
     text slug
-    text name
-    text clabe
+    text clabe_enc "AES-256-GCM"
+    text clabe_last4
     text bank_account_id
     text codi_status
-    text telegram_chat_id
-    text panel_token
-  }
-  products {
-    int id
-    int merchant_id
-    text name
-    real price
-    int active
+    int verified
+    int suspended
+    int is_open
   }
   orders {
     int id
     text code
-    int merchant_id
-    text items_json
+    text kind "ORDER | CHARGE | STATIC"
     real total
-    text method "QR | PN"
-    text channel "web | telegram | mostrador"
-    text status "PENDING | PAID | FAILED"
-    text pey_id
-    text num_ref
-    text transaction_id
+    real amount_paid
+    text status "PENDING | PARTIAL | PAID | EXPIRED | FAILED"
+    text fulfillment "NEW | PREPARING | READY | DELIVERED"
+    text customer_phone_enc
+    text customer_key "HMAC"
   }
-  webhook_events {
-    text webhook_id
-    text type
-    text payload
-    text result
+  payments {
+    text transaction_id "único"
+    real amount
+    int extra
   }
-  chat_state {
-    text chat_id
-    text state
+  sessions {
+    text id_hash "HMAC"
+    text csrf
+  }
+  login_codes {
+    text code_hash
+    text purpose "OTP | MAGIC | LINK_TELEGRAM"
+    int attempts
   }
 ```
 
 ## Decisiones de seguridad
 
-- **Precios siempre desde la BD**: el cliente manda `productId` y cantidad; el total se calcula en el servidor.
-- **Firma de webhooks** (Standard Webhooks) con el secreto de Pey; sin secreto solo se aceptan eventos en modo demo.
-- **Idempotencia** por `webhook-id`, y un pedido pagado no se vuelve a notificar aunque llegue un reintento con otro id.
-- **Sin custodia de fondos**: cada cobro va a la CLABE del comercio (`bankAccountId`).
-- **Panel por token secreto** (18 bytes aleatorios) en la URL. Suficiente para el hackatón; en producción iría login con OTP por Telegram o WhatsApp.
-- **Códigos de pedido aleatorios** en las URLs públicas, para que no se puedan enumerar.
-- **Validación** de CLABE (dígito verificador), celular (10 dígitos), montos (> 0 y ≤ $1,000,000) y concepto (≤ 40 caracteres).
+Resumen; el detalle con el modelo de amenazas está en [SEGURIDAD.md](SEGURIDAD.md).
+
+- Precios siempre desde la BD; la IA solo elige productos que existen.
+- Webhooks firmados e idempotentes (por `webhook-id` y por `transactionId`).
+- PAGADO solo si se cubre el total; parciales y pagos extra detectados.
+- Sin custodia de fondos: cada cobro va a la CLABE del comercio (`bankAccountId`).
+- Panel con códigos de un solo uso por Telegram, cookie `HttpOnly` y CSRF.
+- CLABE y teléfonos cifrados; límites antifraude para tiendas nuevas; reportes y suspensión.
+- CSP estricta sin scripts en línea y límites de uso por IP, chat y teléfono.
 
 ## Por qué este stack
 
 - **Un solo proceso Node** (HTTP + bot + bus de eventos): cero infraestructura extra para la demo.
 - **`node:sqlite`**: base de datos embebida sin compilar dependencias nativas. Se puede migrar a Postgres si crece.
-- **HTML renderizado en servidor**: sin build de frontend, carga rápido en celulares de gama baja.
+- **HTML renderizado en servidor** con JS mínimo en `/public`: sin build de frontend, carga rápido en celulares de gama baja y permite una CSP estricta.
 - **IA intercambiable**: Anthropic, OpenAI o reglas locales; la demo no depende de una llave.

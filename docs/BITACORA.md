@@ -24,6 +24,32 @@
 - Conectar API key real, webhook con túnel y pago real de $1 (ver `PLAN-20H.md`, bloque 8).
 - Confirmar con Pey los supuestos listados en `ARQUITECTURA.md`.
 
+## 2026-12-13 · Robustecer: experiencia, negocio y seguridad
+
+**Hallazgos de la revisión**
+
+- Un pago menor al total marcaba el pedido como pagado (solo advertía). **Corregido.**
+- Un QR CoDi se puede pagar varias veces mientras no vence: riesgo de doble cobro al cliente.
+- El panel se abría con un token permanente en la URL (se filtra en historial y capturas).
+- Cualquiera podía mandar cobros push al celular de un tercero o saturar la API.
+- CLABE y teléfonos en texto plano.
+
+**Decisiones**
+
+1. **Tabla `payments`** con `transaction_id` único: cada pago se registra una vez; estados PARCIAL y PAGADO según lo acumulado; "pago extra" con alerta al comercio.
+2. **Vigencia corta (10 min) y expiración automática**; un pago tardío se registra igual porque el banco ya lo aceptó.
+3. **QR de mostrador** de monto abierto y sin vencimiento, con cada pago como venta independiente.
+4. **Acceso sin tokens en URL**: código de 6 dígitos por Telegram o link mágico de un solo uso; cookie `HttpOnly` + CSRF.
+5. **CSP estricta**: se movió todo el JS a `/public` para prohibir scripts en línea.
+6. **Antifraude**: nombres reservados, topes para tiendas no verificadas, reportes con suspensión automática, verificación manual.
+7. **Cifrado AES-256-GCM** de CLABE y teléfonos; HMAC para límites sin guardar datos en claro.
+8. **UX**: confirmar el catálogo antes de publicarlo, corregir precios platicando, estados de entrega con aviso al cliente, abrir/cerrar, temporizador, botón "Ya pagué", guía de CoDi, comprobante.
+9. **Caso de negocio**: nicho de entrada (comida para llevar por chat), piloto de 3–5 comercios con métricas y preguntas regulatorias para Pey.
+
+**Hecho**: 21 pruebas pasando; `docs/SEGURIDAD.md` y `docs/CASO-NEGOCIO.md`.
+
+**Pendiente**: conexión real con Pey, piloto y los puntos de "Lo que falta para producción" en `SEGURIDAD.md`.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._

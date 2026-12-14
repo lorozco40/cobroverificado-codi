@@ -3,21 +3,28 @@ import { getDb } from './db.js';
 import * as pey from './pey.js';
 import { bus } from './events.js';
 import { config } from './config.js';
-import { listProducts, getMerchantById, ValidationError } from './merchants.js';
+import { encrypt, hmac } from './crypto.js';
+import { listProducts, getMerchantById, cannotSell, ValidationError } from './merchants.js';
 import { randomToken, round2, truncateConcept, isValidPhone } from './utils.js';
 
 const MAX_AMOUNT = 1_000_000;
+const EPS = 0.005;
+export const FULFILLMENT = ['NEW', 'PREPARING', 'READY', 'DELIVERED'];
 
 // Convierte [{productId, qty}] en líneas con precio tomado de la BD (nunca del cliente).
 export function priceItems(merchantId, items) {
   const catalog = new Map(listProducts(merchantId).map((p) => [p.id, p]));
-  const lines = [];
-  for (const it of items || []) {
+  const merged = new Map();
+  for (const it of (items || []).slice(0, 50)) {
     const p = catalog.get(Number(it.productId));
-    const qty = Math.min(99, Math.max(0, Math.floor(Number(it.qty) || 0)));
+    const qty = Math.floor(Number(it.qty) || 0);
     if (!p || qty < 1) continue;
-    lines.push({ productId: p.id, name: p.name, qty, price: p.price, subtotal: round2(p.price * qty) });
+    merged.set(p.id, Math.min(99, (merged.get(p.id) || 0) + qty));
   }
+  const lines = [...merged].map(([id, qty]) => {
+    const p = catalog.get(id);
+    return { productId: id, name: p.name, qty, price: p.price, subtotal: round2(p.price * qty) };
+  });
   return { lines, total: round2(lines.reduce((s, l) => s + l.subtotal, 0)) };
 }
 
@@ -27,83 +34,141 @@ function conceptFor(merchant, lines, fallback) {
   return truncateConcept(`${merchant.name} (${lines.reduce((s, l) => s + l.qty, 0)} art.)`);
 }
 
+const db = () => getDb();
+
+// ---------- Límites antiabuso ----------
+function enforceLimits(merchant, total, { customerKey, phoneKey }) {
+  const L = config.limits;
+  if (!merchant.verified) {
+    if (total > L.unverifiedMaxOrder) throw new ValidationError(`Por seguridad, las tiendas nuevas pueden cobrar hasta ${L.unverifiedMaxOrder} pesos por pedido.`);
+    const { s } = db().prepare("SELECT COALESCE(SUM(amount),0) s FROM payments WHERE merchant_id = ? AND date(date_paid) = date('now')").get(merchant.id);
+    if (s + total > L.unverifiedMaxDaily) throw new ValidationError('Esta tienda alcanzó su límite diario de cobros como tienda nueva.');
+  }
+  if (customerKey) {
+    const { n } = db().prepare("SELECT COUNT(*) n FROM orders WHERE customer_key = ? AND status = 'PENDING' AND expires_at > ?").get(customerKey, new Date().toISOString());
+    if (n >= L.maxPendingPerCustomer) throw new ValidationError('Tienes varios cobros pendientes. Págalos o espera a que venzan antes de pedir otro.');
+  }
+  if (phoneKey) {
+    // Evita usar CobraYa para mandar cobros push en masa al celular de alguien.
+    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19);
+    const { n } = db().prepare("SELECT COUNT(*) n FROM orders WHERE method = 'PN' AND customer_key = ? AND created_at > ?").get(phoneKey, since);
+    if (n >= 3) throw new ValidationError('Ya se enviaron varios cobros a ese celular. Intenta en unos minutos.');
+  }
+}
+
+async function qrDataUrl(peyRes, fallback) {
+  if (peyRes.qrImage) return peyRes.qrImage.startsWith('data:') ? peyRes.qrImage : `data:image/png;base64,${peyRes.qrImage}`;
+  return QRCode.toDataURL(peyRes.qrString || fallback, { margin: 1, width: 480 });
+}
+
 /**
- * Crea un pedido y su cobro CoDi.
- * method: 'QR' (se muestra/escanea) o 'PN' (push al celular del comprador).
+ * Crea un pedido (kind ORDER con items, o CHARGE con monto) y su cobro CoDi.
+ * method: 'QR' (se escanea) o 'PN' (push al celular). customerId: chat o IP para límites (se guarda como HMAC).
  */
-export async function createOrder({ merchantId, items, amount, concept, method = 'QR', phone, channel = 'web', customerChatId }) {
+export async function createOrder({ merchantId, items, amount, concept, method = 'QR', phone, channel = 'web', customerChatId, customerId }) {
   const merchant = getMerchantById(merchantId);
-  if (!merchant) throw new ValidationError('Comercio no encontrado');
+  const blocked = cannotSell(merchant);
+  if (blocked) throw new ValidationError(blocked);
 
   let lines = [];
   let total;
-  if (items?.length) {
+  const kind = items?.length ? 'ORDER' : 'CHARGE';
+  if (kind === 'ORDER') {
     ({ lines, total } = priceItems(merchantId, items));
     if (!lines.length) throw new ValidationError('El pedido no tiene productos válidos');
   } else {
     total = round2(amount);
   }
-  if (!(total > 0) || total > MAX_AMOUNT) throw new ValidationError('Monto inválido (debe ser mayor a 0 y hasta $1,000,000)');
+  if (!(total >= 1) || total > MAX_AMOUNT) throw new ValidationError('Monto inválido (mínimo $1 y hasta $1,000,000)');
 
   method = method === 'PN' ? 'PN' : 'QR';
+  let phoneKey = null;
   if (method === 'PN') {
     phone = String(phone || '').replace(/\D/g, '');
     if (!isValidPhone(phone)) throw new ValidationError('El celular debe tener 10 dígitos');
+    phoneKey = hmac(`phone:${phone}`);
   }
+  const customerKey = phoneKey || (customerChatId ? hmac(`chat:${customerChatId}`) : customerId ? hmac(`id:${customerId}`) : null);
+  enforceLimits(merchant, total, { customerKey, phoneKey });
 
-  const db = getDb();
   const code = randomToken(9);
   const finalConcept = conceptFor(merchant, lines, concept);
-  const info = db.prepare(`INSERT INTO orders (code, merchant_id, items_json, total, concept, channel, method, customer_chat_id, customer_phone)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(code, merchantId, JSON.stringify(lines), total, finalConcept, channel, method, customerChatId ? String(customerChatId) : null, phone || null);
+  const expiresAt = new Date(Date.now() + config.pey.qrExpirationSeconds * 1000).toISOString();
+  const info = db().prepare(`INSERT INTO orders (code, merchant_id, kind, items_json, total, concept, channel, method, customer_chat_id,
+      customer_phone_enc, customer_phone_last4, customer_key, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(code, merchantId, kind, JSON.stringify(lines), total, finalConcept, channel, method, customerChatId ? String(customerChatId) : null,
+      phone ? encrypt(phone) : null, phone ? phone.slice(-4) : null, customerKey, expiresAt);
   const orderId = Number(info.lastInsertRowid);
   const numRef = String(orderId % 10_000_000); // Pey: numRef de 1 a 7 dígitos
-  const metadata = { orderCode: code, merchant: merchant.slug, channel };
 
   try {
-    const common = { amount: total, concept: finalConcept, numRef, bankAccountId: merchant.bank_account_id, metadata };
+    const common = { amount: total, concept: finalConcept, numRef, bankAccountId: merchant.bank_account_id, metadata: { orderCode: code, merchant: merchant.slug, channel } };
     let peyRes;
     let qrImage = null;
     if (method === 'PN') {
       peyRes = await pey.sendCodiPush({ ...common, phoneNumber: phone });
     } else {
       peyRes = await pey.createCodiQr(common);
-      qrImage = peyRes.qrImage
-        ? (peyRes.qrImage.startsWith('data:') ? peyRes.qrImage : `data:image/png;base64,${peyRes.qrImage}`)
-        : await QRCode.toDataURL(peyRes.qrString || code, { margin: 1, width: 360 });
+      qrImage = await qrDataUrl(peyRes, code);
     }
-    const expiresAt = new Date(Date.now() + config.pey.qrExpirationSeconds * 1000).toISOString();
-    db.prepare('UPDATE orders SET pey_id = ?, qr_string = ?, qr_image = ?, num_ref = ?, expires_at = ? WHERE id = ?')
-      .run(peyRes.id || null, peyRes.qrString || null, qrImage, numRef, expiresAt, orderId);
+    db().prepare('UPDATE orders SET pey_id = ?, qr_string = ?, qr_image = ?, num_ref = ? WHERE id = ?')
+      .run(peyRes.id || null, peyRes.qrString || null, qrImage, numRef, orderId);
   } catch (err) {
-    db.prepare("UPDATE orders SET status = 'FAILED' WHERE id = ?").run(orderId);
+    db().prepare("UPDATE orders SET status = 'FAILED' WHERE id = ?").run(orderId);
     throw err;
   }
   return getOrderById(orderId);
 }
 
-export const getOrderById = (id) => getDb().prepare('SELECT * FROM orders WHERE id = ?').get(id);
-export const getOrderByCode = (code) => getDb().prepare('SELECT * FROM orders WHERE code = ?').get(code);
+/**
+ * QR de mostrador: monto abierto (el cliente escribe la cantidad), sin vencimiento y reutilizable.
+ * Cada pago se registra aparte. Uno por comercio.
+ */
+export async function getOrCreateStaticQr(merchantId) {
+  const existing = db().prepare("SELECT * FROM orders WHERE merchant_id = ? AND kind = 'STATIC' AND status = 'PENDING' ORDER BY id DESC").get(merchantId);
+  if (existing) return existing;
+  const merchant = getMerchantById(merchantId);
+  if (merchant.codi_status !== 'ACTIVE') throw new ValidationError('Tu cuenta aún está activando CoDi con Banxico.');
+  const code = randomToken(9);
+  const concept = truncateConcept(`Pago a ${merchant.name}`);
+  const info = db().prepare("INSERT INTO orders (code, merchant_id, kind, total, concept, channel, method) VALUES (?, ?, 'STATIC', 0, ?, 'mostrador', 'QR')")
+    .run(code, merchantId, concept);
+  const orderId = Number(info.lastInsertRowid);
+  const numRef = String(orderId % 10_000_000);
+  const peyRes = await pey.createCodiQr({ amount: 0, concept, numRef, expiration: 0, bankAccountId: merchant.bank_account_id, metadata: { orderCode: code, merchant: merchant.slug, channel: 'mostrador' } });
+  db().prepare('UPDATE orders SET pey_id = ?, qr_string = ?, qr_image = ?, num_ref = ? WHERE id = ?')
+    .run(peyRes.id || null, peyRes.qrString || null, await qrDataUrl(peyRes, code), numRef, orderId);
+  return getOrderById(orderId);
+}
+
+export const getOrderById = (id) => db().prepare('SELECT * FROM orders WHERE id = ?').get(id);
+export const getOrderByCode = (code) => db().prepare('SELECT * FROM orders WHERE code = ?').get(String(code || ''));
 
 export function listOrders(merchantId, limit = 30) {
-  return getDb().prepare('SELECT * FROM orders WHERE merchant_id = ? ORDER BY id DESC LIMIT ?').all(merchantId, limit);
+  return db().prepare("SELECT * FROM orders WHERE merchant_id = ? AND kind != 'STATIC' ORDER BY id DESC LIMIT ?").all(merchantId, limit);
+}
+
+export function listPayments(merchantId, limit = 30) {
+  return db().prepare(`SELECT p.*, o.concept, o.channel, o.kind, o.code FROM payments p JOIN orders o ON o.id = p.order_id
+    WHERE p.merchant_id = ? ORDER BY p.id DESC LIMIT ?`).all(merchantId, limit);
 }
 
 export function publicOrder(o) {
   if (!o) return null;
   return {
-    code: o.code, status: o.status, total: o.total, concept: o.concept, method: o.method,
+    code: o.code, kind: o.kind, status: o.status, total: o.total, amountPaid: o.amount_paid,
+    remaining: o.kind === 'STATIC' ? null : Math.max(0, round2(o.total - o.amount_paid)),
+    concept: o.concept, method: o.method, fulfillment: o.fulfillment,
     items: JSON.parse(o.items_json || '[]'), qrImage: o.qr_image, expiresAt: o.expires_at, paidAt: o.paid_at,
   };
 }
 
 /**
- * Busca el pedido de un evento de pago de Pey y lo marca como pagado.
- * Orden de búsqueda: metadata.orderCode (incluye externalMetadata) → id del QR → numRef + cuenta.
+ * Busca el pedido de un evento de pago de Pey.
+ * Orden: metadata.orderCode (incluye externalMetadata) → id del QR → numRef + cuenta.
  */
 export function findOrderForPayment(evt) {
-  const db = getDb();
   const meta = evt.metadata || {};
   const code = meta.orderCode || meta.externalMetadata?.orderCode;
   if (code) {
@@ -111,24 +176,94 @@ export function findOrderForPayment(evt) {
     if (o) return o;
   }
   if (evt.codiQrId) {
-    const o = db.prepare('SELECT * FROM orders WHERE pey_id = ?').get(evt.codiQrId);
+    const o = db().prepare('SELECT * FROM orders WHERE pey_id = ?').get(evt.codiQrId);
     if (o) return o;
   }
   if (evt.numRef) {
-    return db.prepare(`SELECT o.* FROM orders o JOIN merchants m ON m.id = o.merchant_id
-      WHERE o.num_ref = ? AND o.status = 'PENDING' AND (? IS NULL OR m.bank_account_id = ?)
+    return db().prepare(`SELECT o.* FROM orders o JOIN merchants m ON m.id = o.merchant_id
+      WHERE o.num_ref = ? AND o.status IN ('PENDING','PARTIAL','EXPIRED') AND (? IS NULL OR m.bank_account_id = ?)
       ORDER BY o.id DESC`).get(String(evt.numRef), evt.bankAccountId || null, evt.bankAccountId || null);
   }
   return null;
 }
 
-export function markPaid(order, { transactionId, amount, datePaid }) {
-  if (order.status === 'PAID') return { order, alreadyPaid: true };
+/**
+ * Registra un pago (idempotente por transactionId) y actualiza el pedido.
+ * - Solo queda PAGADO si lo acumulado cubre el total; si no, PARCIAL.
+ * - Un pago sobre un pedido ya pagado se marca como "extra" y se avisa al comercio para que lo devuelva.
+ * - En el QR de mostrador cada pago es una venta independiente.
+ */
+export function applyPayment(order, { transactionId, amount, datePaid }) {
+  amount = round2(amount);
+  if (!(amount > 0)) return { ok: false, reason: 'invalid_amount' };
+  const txId = transactionId || `${order.pey_id || order.code}:${datePaid || ''}:${amount}`;
+  if (db().prepare('SELECT 1 FROM payments WHERE transaction_id = ?').get(txId)) return { ok: true, duplicate: true, orderCode: order.code };
+
   const paidAt = datePaid ? new Date(Number(datePaid) * 1000).toISOString() : new Date().toISOString();
-  getDb().prepare("UPDATE orders SET status = 'PAID', transaction_id = ?, paid_at = ? WHERE id = ?")
-    .run(transactionId || null, paidAt, order.id);
-  const updated = getOrderById(order.id);
-  const amountMismatch = amount != null && round2(amount) !== round2(order.total);
-  bus.emit('order.paid', { order: updated, merchant: getMerchantById(order.merchant_id), amountMismatch, amount });
-  return { order: updated, alreadyPaid: false, amountMismatch };
+  const current = getOrderById(order.id);
+  const merchant = getMerchantById(current.merchant_id);
+  const extra = current.kind !== 'STATIC' && current.status === 'PAID';
+  db().prepare('INSERT INTO payments (transaction_id, order_id, merchant_id, amount, extra, date_paid) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(txId, current.id, current.merchant_id, amount, extra ? 1 : 0, paidAt);
+
+  if (current.kind === 'STATIC') {
+    db().prepare('UPDATE orders SET amount_paid = amount_paid + ? WHERE id = ?').run(amount, current.id);
+    bus.emit('payment.static', { order: getOrderById(current.id), merchant, amount });
+    return { ok: true, orderCode: current.code, kind: 'STATIC' };
+  }
+  if (extra) {
+    bus.emit('payment.extra', { order: current, merchant, amount });
+    return { ok: true, orderCode: current.code, extra: true };
+  }
+
+  const paid = round2(current.amount_paid + amount);
+  const complete = paid + EPS >= current.total;
+  db().prepare('UPDATE orders SET amount_paid = ?, status = ?, paid_at = COALESCE(paid_at, ?) WHERE id = ?')
+    .run(paid, complete ? 'PAID' : 'PARTIAL', complete ? paidAt : null, current.id);
+  const updated = getOrderById(current.id);
+  if (complete) {
+    bus.emit('order.paid', { order: updated, merchant, overpaid: round2(paid - current.total) });
+  } else {
+    bus.emit('order.partial', { order: updated, merchant, remaining: round2(current.total - paid) });
+  }
+  return { ok: true, orderCode: current.code, status: updated.status, amountPaid: paid };
+}
+
+// Vence cobros pendientes. Si después llega un pago (el banco ya lo aceptó), applyPayment lo registra igual.
+export function expireOrders(now = new Date()) {
+  const rows = db().prepare("SELECT * FROM orders WHERE status = 'PENDING' AND kind != 'STATIC' AND expires_at < ?").all(now.toISOString());
+  const upd = db().prepare("UPDATE orders SET status = 'EXPIRED' WHERE id = ? AND status = 'PENDING'");
+  for (const o of rows) {
+    upd.run(o.id);
+    bus.emit('order.expired', { order: { ...o, status: 'EXPIRED' } });
+  }
+  return rows.length;
+}
+
+/** Botón "ya pagué": consulta a Pey las transacciones del QR por si el webhook no llegó. */
+export async function reconcileWithPey(order) {
+  if (order.method !== 'QR' || !order.pey_id || order.status === 'PAID') return { checked: false };
+  const res = await pey.getCodiQrTransactions(order.pey_id);
+  const list = res?.items || res?.transactions || res?.data || (Array.isArray(res) ? res : []);
+  let applied = 0;
+  for (const t of list) {
+    const status = String(t.status || 'PAID').toUpperCase();
+    if (status !== 'PAID' && status !== 'COMPLETED') continue;
+    const r = applyPayment(order, { transactionId: t.transactionId || t.id, amount: t.amount, datePaid: t.datePaid });
+    if (r.ok && !r.duplicate) applied++;
+  }
+  return { checked: true, applied, order: getOrderById(order.id) };
+}
+
+// ---------- Estado de entrega ----------
+export function setFulfillment(merchantId, code, state) {
+  if (!FULFILLMENT.includes(state)) throw new ValidationError('Estado inválido');
+  const o = getOrderByCode(code);
+  if (!o || o.merchant_id !== merchantId) throw new ValidationError('Pedido no encontrado');
+  if (o.status !== 'PAID') throw new ValidationError('Solo se pueden preparar pedidos pagados');
+  if (FULFILLMENT.indexOf(state) < FULFILLMENT.indexOf(o.fulfillment)) throw new ValidationError('El pedido ya avanzó a otro estado');
+  db().prepare('UPDATE orders SET fulfillment = ? WHERE id = ?').run(state, o.id);
+  const updated = getOrderById(o.id);
+  bus.emit('order.fulfillment', { order: updated, merchant: getMerchantById(merchantId) });
+  return updated;
 }

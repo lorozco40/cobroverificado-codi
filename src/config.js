@@ -6,6 +6,18 @@ export const config = {
   port: Number(env.PORT || 3000),
   baseUrl: (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/$/, ''),
   dbPath: env.DB_PATH || './data/cobraya.db',
+  // Llave para cifrar datos personales y firmar sesiones. Obligatoria en producción.
+  appSecret: env.APP_SECRET || '',
+  isProduction: env.NODE_ENV === 'production',
+  trustProxy: env.TRUST_PROXY === '1',
+
+  limits: {
+    // Comercios no verificados: tope por cobro y por día (mitiga tiendas fraudulentas).
+    unverifiedMaxOrder: Number(env.UNVERIFIED_MAX_ORDER || 5000),
+    unverifiedMaxDaily: Number(env.UNVERIFIED_MAX_DAILY || 20000),
+    maxPendingPerCustomer: Number(env.MAX_PENDING_PER_CUSTOMER || 3),
+    reportsToSuspend: Number(env.REPORTS_TO_SUSPEND || 3),
+  },
 
   pey: {
     apiKey: env.PEY_API_KEY || '',
@@ -13,7 +25,8 @@ export const config = {
     webhookSecret: env.PEY_WEBHOOK_SECRET || '',
     // CLABE de prueba documentada por Pey: se activa al instante (los pagos no se devuelven).
     testClabe: '012180015826225713',
-    qrExpirationSeconds: Number(env.QR_EXPIRATION_SECONDS || 1800),
+    // Vigencia corta: un QR CoDi se puede pagar varias veces mientras no expire.
+    qrExpirationSeconds: Math.max(360, Number(env.QR_EXPIRATION_SECONDS || 600)),
   },
 
   telegram: {

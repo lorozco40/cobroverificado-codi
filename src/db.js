@@ -9,7 +9,7 @@ export function getDb() {
   if (db) return db;
   if (config.dbPath !== ':memory:') fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
   db = new DatabaseSync(config.dbPath);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
   migrate(db);
   return db;
 }
@@ -22,6 +22,11 @@ export function resetDb() {
   return db;
 }
 
+// Respaldo consistente en caliente (VACUUM INTO).
+export function backup(dest) {
+  getDb().exec(`VACUUM INTO '${String(dest).replace(/'/g, "''")}'`);
+}
+
 function migrate(d) {
   d.exec(`
     CREATE TABLE IF NOT EXISTS merchants (
@@ -29,13 +34,16 @@ function migrate(d) {
       slug TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
       owner_name TEXT NOT NULL,
-      clabe TEXT NOT NULL,
+      clabe_enc TEXT NOT NULL,          -- CLABE cifrada (AES-256-GCM)
+      clabe_last4 TEXT NOT NULL,
       entity TEXT NOT NULL DEFAULT 'PERSON',
       tax_id TEXT,
       bank_account_id TEXT,
       codi_status TEXT NOT NULL DEFAULT 'PENDING',
       telegram_chat_id TEXT,
-      panel_token TEXT UNIQUE NOT NULL,
+      verified INTEGER NOT NULL DEFAULT 0,
+      suspended INTEGER NOT NULL DEFAULT 0,
+      is_open INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -49,29 +57,48 @@ function migrate(d) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- kind: ORDER (pedido con productos), CHARGE (cobro rápido con monto), STATIC (QR de mostrador, monto abierto, reutilizable)
+    -- status: PENDING, PARTIAL, PAID, EXPIRED, FAILED   ·   fulfillment: NEW, PREPARING, READY, DELIVERED
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       code TEXT UNIQUE NOT NULL,
       merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'ORDER',
       items_json TEXT NOT NULL DEFAULT '[]',
       total REAL NOT NULL,
+      amount_paid REAL NOT NULL DEFAULT 0,
       concept TEXT NOT NULL,
       channel TEXT NOT NULL DEFAULT 'web',
       method TEXT NOT NULL DEFAULT 'QR',
       status TEXT NOT NULL DEFAULT 'PENDING',
+      fulfillment TEXT NOT NULL DEFAULT 'NEW',
       customer_chat_id TEXT,
-      customer_phone TEXT,
+      customer_phone_enc TEXT,
+      customer_phone_last4 TEXT,
+      customer_key TEXT,               -- HMAC de chat/teléfono/IP para límites sin guardar el dato en claro
       num_ref TEXT,
       pey_id TEXT,
       qr_string TEXT,
       qr_image TEXT,
-      transaction_id TEXT,
       paid_at TEXT,
       expires_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_orders_pey ON orders(pey_id);
     CREATE INDEX IF NOT EXISTS idx_orders_merchant ON orders(merchant_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, expires_at);
+
+    -- Cada transacción de Pey se registra una sola vez (un QR puede recibir varios pagos).
+    CREATE TABLE IF NOT EXISTS payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      transaction_id TEXT UNIQUE NOT NULL,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      merchant_id INTEGER NOT NULL,
+      amount REAL NOT NULL,
+      extra INTEGER NOT NULL DEFAULT 0,  -- pago adicional sobre un pedido ya liquidado
+      date_paid TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 
     CREATE TABLE IF NOT EXISTS webhook_events (
       webhook_id TEXT PRIMARY KEY,
@@ -85,6 +112,33 @@ function migrate(d) {
       chat_id TEXT PRIMARY KEY,
       state TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Acceso al panel: códigos de un solo uso y sesiones (se guarda el hash, nunca el valor).
+    CREATE TABLE IF NOT EXISTS login_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL,
+      purpose TEXT NOT NULL,           -- OTP | MAGIC | LINK_TELEGRAM
+      attempts INTEGER NOT NULL DEFAULT 0,
+      used INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      id_hash TEXT PRIMARY KEY,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      csrf TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+      reporter_key TEXT NOT NULL,
+      reason TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (merchant_id, reporter_key)
     );
   `);
 }

@@ -1,15 +1,18 @@
 // Receptor de webhooks de Pey. Firmados con Standard Webhooks (headers webhook-id, webhook-timestamp, webhook-signature).
-import { Webhook } from 'standardwebhooks';
+// La librería rechaza firmas inválidas y marcas de tiempo fuera de ±5 minutos (protección contra repetición).
 import crypto from 'node:crypto';
+import { Webhook } from 'standardwebhooks';
 import { config, isMock } from './config.js';
 import { getDb } from './db.js';
-import { findOrderForPayment, markPaid } from './orders.js';
+import { findOrderForPayment, applyPayment } from './orders.js';
 import { setCodiStatusByAccount } from './merchants.js';
+import { round2 } from './utils.js';
 
 export class SignatureError extends Error {}
 
 export function verify(rawBody, headers) {
   if (!config.pey.webhookSecret) {
+    // Sin secreto solo se aceptan eventos en modo demo. En modo real es obligatorio.
     if (isMock()) return JSON.parse(rawBody);
     throw new SignatureError('Falta PEY_WEBHOOK_SECRET');
   }
@@ -20,7 +23,7 @@ export function verify(rawBody, headers) {
   }
 }
 
-/** Procesa un evento ya verificado. Idempotente por webhook-id. */
+/** Procesa un evento ya verificado. Idempotente por webhook-id y, además, por transactionId. */
 export function handleEvent(webhookId, evt) {
   const db = getDb();
   if (webhookId && db.prepare('SELECT 1 FROM webhook_events WHERE webhook_id = ?').get(webhookId)) {
@@ -33,8 +36,7 @@ export function handleEvent(webhookId, evt) {
     case 'codi.pn.payment_received': {
       const order = findOrderForPayment(evt);
       if (!order) { result = { ok: false, reason: 'order_not_found' }; break; }
-      const r = markPaid(order, { transactionId: evt.transactionId, amount: evt.amount, datePaid: evt.datePaid });
-      result = { ok: true, orderCode: order.code, alreadyPaid: r.alreadyPaid, amountMismatch: !!r.amountMismatch };
+      result = applyPayment(order, { transactionId: evt.transactionId, amount: evt.amount, datePaid: evt.datePaid });
       break;
     }
     case 'payment_link.status_updated': {
@@ -44,6 +46,7 @@ export function handleEvent(webhookId, evt) {
     }
     default: {
       // Cuenta bancaria actualizada: el comercio ya puede cobrar con CoDi.
+      // Supuesto: el payload trae bankAccountId y codiStatus (confirmar con Pey).
       if (evt.bankAccountId && evt.codiStatus) {
         setCodiStatusByAccount(evt.bankAccountId, evt.codiStatus);
         result = { ok: true, bankAccount: evt.codiStatus };
@@ -61,11 +64,12 @@ export function handleEvent(webhookId, evt) {
 }
 
 /** Solo modo demo: genera el mismo evento que mandaría Pey al pagarse el cobro. */
-export function simulatePayment(order) {
+export function simulatePayment(order, amount) {
   if (!isMock()) throw new Error('La simulación solo existe en modo demo');
+  const value = round2(amount ?? (order.kind === 'STATIC' ? 50 : order.total - order.amount_paid));
   return handleEvent(`sim_${crypto.randomUUID()}`, {
     type: order.method === 'PN' ? 'codi.pn.payment_received' : 'codi.qr.payment_received',
-    amount: order.total, codiQrId: order.pey_id, numRef: order.num_ref, transactionId: `sim_tx_${order.id}`,
+    amount: value, codiQrId: order.pey_id, numRef: order.num_ref, transactionId: `sim_tx_${crypto.randomUUID()}`,
     datePaid: Math.floor(Date.now() / 1000), metadata: { externalMetadata: { orderCode: order.code } },
   });
 }

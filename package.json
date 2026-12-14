@@ -7,7 +7,8 @@
     "start": "node --no-warnings src/server.js",
     "dev": "node --no-warnings --watch src/server.js",
     "test": "node --no-warnings --test test/*.test.js",
-    "seed": "node --no-warnings src/seed.js"
+    "seed": "node --no-warnings src/seed.js",
+    "admin": "node --no-warnings src/admin.js"
   },
   "author": "Luis Alberto Orozco Arias",
   "license": "MIT",
