@@ -27,20 +27,25 @@
       [0, 0.18].forEach((t) => { const o = ctx.createOscillator(); const g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.value = 0.15; o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.12); });
     } catch (_) { /* sin audio */ }
   }
-  function setState(status, d) {
+  const SEAL = '<div class="seal"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+  function paint(cls, title, text, icon) {
     const b = $('banner');
+    b.className = `state ${cls}`;
+    $('bannerTitle').textContent = title;
+    $('bannerText').textContent = text;
+    if (icon !== undefined) $('stateIcon').innerHTML = icon;
+  }
+  function setState(status, d) {
     if (status === 'PAID') {
-      b.style.background = '#0f9d58'; $('bannerTitle').textContent = '✅ PAGO VERIFICADO';
-      $('bannerText').textContent = 'Pey confirmó el depósito. Ya puedes entregar.';
+      paint('paid', 'PAGO VERIFICADO', 'Pey confirmó que el dinero entró a tu cuenta. Ya puedes entregar.', SEAL);
+      $('tlPaid')?.classList.add('on');
       $('share').hidden = true; $('paidInfo').hidden = false;
       if (navigator.vibrate) navigator.vibrate([150, 80, 150]); beep();
-      setTimeout(() => location.reload(), 1800); // muestra la captura del código de entrega
+      setTimeout(() => location.reload(), 2600); // deja ver el sello y luego muestra la captura del código de entrega
     } else if (status === 'PARTIAL') {
-      b.style.background = '#b26a00'; $('bannerTitle').textContent = '🟡 PAGO INCOMPLETO';
-      $('bannerText').textContent = `Faltan ${Number(d.remaining).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}. No entregues todavía.`;
+      paint('partial', 'PAGO INCOMPLETO', `Faltan ${Number(d.remaining).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}. No entregues todavía.`);
     } else if (status === 'EXPIRED' || status === 'FAILED') {
-      b.style.background = '#a12'; $('bannerTitle').textContent = '❌ COBRO VENCIDO';
-      $('bannerText').textContent = 'No se recibió el pago. Genera un cobro nuevo.';
+      paint('dead', 'COBRO VENCIDO', 'No llegó el pago a tiempo. Genera un cobro nuevo antes de entregar.', '<div class="radar"><b>✕</b></div>');
       $('share').hidden = true;
     }
   }

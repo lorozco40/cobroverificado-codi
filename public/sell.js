@@ -1,8 +1,12 @@
 // Muestra el campo de anticipo solo cuando el vendedor elige "anticipo + resto contra entrega".
-const modo = document.getElementById('modo');
 const box = document.getElementById('anticipoBox');
-if (modo && box) {
-  const sync = () => { box.hidden = modo.value !== 'anticipo'; box.querySelector('input').required = !box.hidden; };
-  modo.addEventListener('change', sync);
+const radios = document.querySelectorAll('input[name="modo"]');
+if (box && radios.length) {
+  const sync = () => {
+    const anticipo = document.querySelector('input[name="modo"]:checked')?.value === 'anticipo';
+    box.hidden = !anticipo;
+    box.querySelector('input').required = anticipo;
+  };
+  radios.forEach((r) => r.addEventListener('change', sync));
   sync();
 }

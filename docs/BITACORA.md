@@ -167,3 +167,10 @@
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._
+
+## 2026-12-14 · Rediseño de experiencia de usuario
+- Sistema visual "sello de verificación": tinta verde profundo `#0F2A22`, papel `#EEF3F0`; el verde `#12B76A` solo aparece cuando Pey confirma dinero. Tipografía Bricolage Grotesque (OFL, servida desde `/static/fonts`, sin CDN para respetar la CSP).
+- Portada nueva: titular, teléfono animado (espera → sello verificado), comparativo hoy vs. con CobroVerificado, datos y pasos.
+- Demo del jurado como recorrido guiado; formulario de cobro con monto grande y selector de modo; pantalla del vendedor con radar de espera, sello que "estampa" al pagar, línea de tiempo y captura del código de entrega.
+- Página del comprador con jerarquía clara (a quién pagas, monto, QR, verificación del beneficiario, protección).
+- Respeta `prefers-reduced-motion` y foco visible. 47 pruebas pasan; revisado en navegador (escritorio y celular).
