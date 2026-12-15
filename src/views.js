@@ -83,6 +83,7 @@ details summary{cursor:pointer;font-weight:600}form.inline{display:inline;margin
 .vs .card{margin:0}.vs .bad{border-color:#F2C3BD}.vs .good{border-color:#A6E3C4}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}.facts .card{margin:0}
 .facts .stat{font-size:42px}
+.video-wrap{scroll-margin-top:70px}.video-wrap video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:var(--r-lg);background:var(--ink);box-shadow:var(--shadow);margin-top:12px}
 /* Teléfono animado: espera -> sello verificado (un solo momento orquestado) */
 .phone{width:280px;max-width:100%;margin:0 auto;aspect-ratio:9/17.5;border-radius:40px;background:var(--ink);padding:12px;box-shadow:0 30px 60px -30px rgba(15,42,34,.7);position:relative}
 .screen{position:relative;height:100%;border-radius:30px;overflow:hidden;background:#13362C;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
@@ -158,14 +159,22 @@ export function homePage(onb = {}) {
  <div>
   <h1>Entrega cuando llegó el dinero, no cuando llegó la captura.</h1>
   <p class="lead">Si vendes por WhatsApp, Facebook o Marketplace, un comprobante falso te puede costar el producto. Con CobroVerificado mandas un cobro CoDi y tu pantalla se pone verde solo cuando Pey confirma que el pago entró a tu cuenta.</p>
-  <div class="ctas"><a class="btn go lg" href="/demo">Probar la demo</a><a class="btn alt lg" href="/alta">Dar de alta mi negocio</a>
+  <div class="ctas"><a class="btn go lg" href="/demo">Probar la demo</a><a class="btn alt lg" href="#video">Ver video de 1 minuto</a>
   ${onb.wa ? `<a class="btn wa" href="${h(onb.wa)}">Alta por WhatsApp</a>` : ''}</div>
-  <p class="small muted" style="margin-top:14px">Sin terminal, sin comisión de tarjeta y sin porcentaje sobre tus ventas. El dinero va directo a tu CLABE.</p>
+  <p class="small muted" style="margin-top:14px">Sin terminal, sin comisión de tarjeta y sin porcentaje sobre tus ventas. El dinero va directo a tu CLABE. <a href="/alta">Dar de alta mi negocio</a></p>
  </div>
  <div class="phone" aria-label="Animación: la pantalla del vendedor pasa de esperando pago a pago verificado"><div class="screen loop">
   <div class="s-wait"><div class="radar"><b>⏳</b></div><div class="amt" style="margin-top:20px">$3,000</div><div class="lbl">Bicicleta rodada 26</div><div class="st">Esperando pago</div><div class="lbl">No entregues con una captura</div></div>
   <div class="s-ok"><div class="seal">${SEAL}</div><div class="amt" style="margin-top:20px">$3,000</div><div class="lbl" style="color:var(--ink2)">Pey confirmó el depósito</div><div class="st">Pago verificado</div><div class="lbl" style="color:var(--ink2)">Ya puedes entregar</div></div>
  </div></div>
+</section>
+<section class="video-wrap" id="video">
+ <h2 class="section-title">Míralo funcionar en un minuto</h2>
+ <p class="muted">Pantallas reales de la plataforma: el vendedor crea el cobro, el comprador paga con CoDi y Pey confirma el pago.</p>
+ <video controls playsinline preload="metadata" poster="/static/video/demo-poster.jpg" width="1280" height="720">
+  <source src="/static/video/demo.webm" type="video/webm">
+  Tu navegador no puede reproducir este video. <a href="/demo">Prueba la demo en vivo</a>.
+ </video>
 </section>
 <h2 class="section-title">Lo que cambia en la venta</h2>
 <div class="vs">

@@ -174,3 +174,8 @@ _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qu�
 - Demo del jurado como recorrido guiado; formulario de cobro con monto grande y selector de modo; pantalla del vendedor con radar de espera, sello que "estampa" al pagar, línea de tiempo y captura del código de entrega.
 - Página del comprador con jerarquía clara (a quién pagas, monto, QR, verificación del beneficiario, protección).
 - Respeta `prefers-reduced-motion` y foco visible. 47 pruebas pasan; revisado en navegador (escritorio y celular).
+
+## 2026-12-14 · Video de demostración en la portada
+- Video de 67 s grabado con Playwright sobre las pantallas reales (modo demo), con subtítulos: problema de la captura falsa → cobro → compartir → pago del comprador → webhook → sello verificado → código de entrega → cierre.
+- Insertado en la portada (`#video`) con imagen de portada; botón "Ver video de 1 minuto" en el hero. Formato WebM (VP8, 6.4 MB): no se pudo convertir a MP4 porque no hay ffmpeg local. Pendiente opcional: versión MP4 para Safari antiguo.
+- Grabador y guion en `deploy/video/`.
