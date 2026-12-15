@@ -177,5 +177,5 @@ _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qu�
 
 ## 2026-12-14 · Video de demostración en la portada
 - Video de 67 s grabado con Playwright sobre las pantallas reales (modo demo), con subtítulos: problema de la captura falsa → cobro → compartir → pago del comprador → webhook → sello verificado → código de entrega → cierre.
-- Insertado en la portada (`#video`) con imagen de portada; botón "Ver video de 1 minuto" en el hero. Formato WebM (VP8, 6.4 MB): no se pudo convertir a MP4 porque no hay ffmpeg local. Pendiente opcional: versión MP4 para Safari antiguo.
+- Insertado en la portada (`#video`) con imagen de portada; botón "Ver video de 1 minuto" en el hero. Fuente principal MP4 H.264 (2.1 MB, todos los navegadores) y WebM (6.4 MB) de respaldo.
 - Grabador y guion en `deploy/video/`.

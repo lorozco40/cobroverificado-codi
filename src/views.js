@@ -172,6 +172,7 @@ export function homePage(onb = {}) {
  <h2 class="section-title">Míralo funcionar en un minuto</h2>
  <p class="muted">Pantallas reales de la plataforma: el vendedor crea el cobro, el comprador paga con CoDi y Pey confirma el pago.</p>
  <video controls playsinline preload="metadata" poster="/static/video/demo-poster.jpg" width="1280" height="720">
+  <source src="/static/video/demo.mp4" type="video/mp4">
   <source src="/static/video/demo.webm" type="video/webm">
   Tu navegador no puede reproducir este video. <a href="/demo">Prueba la demo en vivo</a>.
  </video>
