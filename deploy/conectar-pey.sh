@@ -3,7 +3,8 @@
 # Uso (desde la raíz del repo): bash deploy/conectar-pey.sh
 #   1) Pide PEY_API_KEY y el secreto del webhook (whsec_...) sin mostrarlos.
 #   2) Los guarda en /opt/cobroverificado/.env del servidor (permisos 600), nunca en el repo.
-#   3) Recrea el contenedor para que lea el .env y ajusta la tienda demo a la cuenta de tu API key.
+#   3) Apaga el botón de simular pago (DEMO_SIMULATION=0: el jurado solo ve pagos reales),
+#      recrea el contenedor para que lea el .env y ajusta la tienda demo a la cuenta de tu API key.
 #   4) Corre la prueba real: crea un QR de $0.01 con POST /codi/qr y lo baja a data/probe-qr.png en tu equipo.
 set -euo pipefail
 HOST="${HOST:-TechConsultSolutions}"
@@ -16,8 +17,8 @@ printf '%s\n%s\n' "$KEY" "$SECRET" | ssh "$HOST" 'set -e
 read -r K; read -r S
 cd /opt/cobroverificado
 umask 077
-grep -v "^PEY_API_KEY=\|^PEY_WEBHOOK_SECRET=" .env > .env.tmp
-printf "PEY_API_KEY=%s\nPEY_WEBHOOK_SECRET=%s\n" "$K" "$S" >> .env.tmp
+grep -v "^PEY_API_KEY=\|^PEY_WEBHOOK_SECRET=\|^DEMO_SIMULATION=" .env > .env.tmp
+printf "PEY_API_KEY=%s\nPEY_WEBHOOK_SECRET=%s\nDEMO_SIMULATION=0\n" "$K" "$S" >> .env.tmp
 mv .env.tmp .env && chmod 600 .env
 docker rm -f cobroverificado >/dev/null 2>&1 || true
 docker run -d --name cobroverificado --restart unless-stopped -p 127.0.0.1:3200:3000 \

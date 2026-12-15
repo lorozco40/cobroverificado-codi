@@ -184,3 +184,4 @@ _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qu�
 - Leídas las reglas (v. 4-nov-2026) y la FAQ: la integración debe ser real y en producción (6.2–6.3); vale la CLABE de prueba de Pey. Lista de cumplimiento y textos de entrega en `docs/ENTREGA.md`.
 - `deploy/conectar-pey.sh`: pide la API key y el secreto del webhook sin mostrarlos, los guarda solo en el `.env` del servidor, recrea el contenedor y corre la prueba de $0.01.
 - La tienda demo del servidor tenía una cuenta simulada (`mock_ba_…`); el seed ahora la cambia por la cuenta vinculada a la API key cuando hay llave real, y el despliegue siembra con `--cuenta-de-la-llave`.
+- Decisión: sin botón "Simular webhook de pago" en la demo pública con Pey real (regla 6.2: lo simulado no cumple). `DEMO_SIMULATION=0` en el `.env` del servidor y `conectar-pey.sh` lo fuerza. Mientras no haya llave, el modo demo sigue simulando.

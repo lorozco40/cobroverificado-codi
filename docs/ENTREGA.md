@@ -7,7 +7,7 @@ Cierre: **15-dic-2026, 23:59 hora CDMX** (postulación y entrega cierran juntas;
 
 | Regla | Qué pide | Estado |
 |---|---|---|
-| 6.2 Integración funcional | Generar al menos un cobro CoDi con la API y **reaccionar a su resultado** (webhook). "Simulada o solo prometida no cumple". | Código listo (`POST /codi/qr`, `POST /codi/pn`, webhook firmado). **Falta conectar la API key y probar con pago real.** |
+| 6.2 Integración funcional | Generar al menos un cobro CoDi con la API y **reaccionar a su resultado** (webhook). "Simulada o solo prometida no cumple". | Con llave real la demo pública no permite simular (`DEMO_SIMULATION=0`). Código listo (`POST /codi/qr`, `POST /codi/pn`, webhook firmado). **Falta conectar la API key y probar con pago real.** |
 | 6.3 Ambiente productivo | Funcionar en producción. | Se cumple con la API key de producción + CLABE de prueba de Pey (la FAQ lo permite). |
 | 6.8 Nombre | Sin "pey" ni "CoDi" que parezca oficial. | "CobroVerificado": cumple. |
 | 7.1 Concentración de pagos | Prohibido concentrar pagos de terceros en una cuenta propia; sí se permite la dispersión directa. | Cada comercio registra **su** CLABE (`POST /bank-account`) y el cobro va directo a ella. La tienda demo usa la cuenta de la API key. |
