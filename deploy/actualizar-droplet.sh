@@ -17,5 +17,5 @@ docker rm -f cobroverificado >/dev/null 2>&1 || true
 docker run -d --name cobroverificado --restart unless-stopped -p 127.0.0.1:3200:3000 \
   --env-file .env -v /opt/cobroverificado/data:/app/data cobroverificado:latest >/dev/null
 sleep 3
-docker exec cobroverificado node --no-warnings src/seed.js >/dev/null
+docker exec cobroverificado node --no-warnings src/seed.js --cuenta-de-la-llave >/dev/null
 curl -s -o /dev/null -w "demo: %{http_code}\n" http://127.0.0.1:3200/demo'

@@ -179,3 +179,8 @@ _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qu�
 - Video de 67 s grabado con Playwright sobre las pantallas reales (modo demo), con subtítulos: problema de la captura falsa → cobro → compartir → pago del comprador → webhook → sello verificado → código de entrega → cierre.
 - Insertado en la portada (`#video`) con imagen de portada; botón "Ver video de 1 minuto" en el hero. Fuente principal MP4 H.264 (2.1 MB, todos los navegadores) y WebM (6.4 MB) de respaldo.
 - Grabador y guion en `deploy/video/`.
+
+## 2026-12-14 · Preparar conexión real con Pey
+- Leídas las reglas (v. 4-nov-2026) y la FAQ: la integración debe ser real y en producción (6.2–6.3); vale la CLABE de prueba de Pey. Lista de cumplimiento y textos de entrega en `docs/ENTREGA.md`.
+- `deploy/conectar-pey.sh`: pide la API key y el secreto del webhook sin mostrarlos, los guarda solo en el `.env` del servidor, recrea el contenedor y corre la prueba de $0.01.
+- La tienda demo del servidor tenía una cuenta simulada (`mock_ba_…`); el seed ahora la cambia por la cuenta vinculada a la API key cuando hay llave real, y el despliegue siembra con `--cuenta-de-la-llave`.

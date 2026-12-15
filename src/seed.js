@@ -21,6 +21,13 @@ if (!m) {
   setVerified(m.id, true);
   m = getMerchantBySlug(slug);
 }
+// Si la tienda se creó en modo demo y ahora hay API key real, su cuenta "mock_" no existe en Pey:
+// se deja vacía para que los cobros lleguen a la cuenta vinculada a la API key.
+if (config.pey.apiKey && String(m.bank_account_id || '').startsWith('mock_')) {
+  getDb().prepare("UPDATE merchants SET bank_account_id = NULL, codi_status = 'ACTIVE' WHERE bank_account_id LIKE 'mock_%'").run();
+  m = getMerchantBySlug(slug);
+  console.log('Cuenta simulada reemplazada por la cuenta vinculada a la API key.');
+}
 if (!listLinks(m.id).length) createLink(m.id, { title: 'Anticipo de reserva (prueba)', amount: 1 });
 if (!listEvents(m.id).length) createEvent(m.id, { title: 'Posada Tech CDMX', venue: 'Roma Norte, CDMX', startsAt: '2026-12-19T19:00:00-06:00', price: 1, capacity: 50 });
 const ev = listEvents(m.id)[0];
