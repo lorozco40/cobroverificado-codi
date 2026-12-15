@@ -97,8 +97,8 @@ Proyecto de Luis Alberto Orozco Arias (`lorozco40`) para el **Hackatón México 
 | Código CobroVerificado | funcional, 47 pruebas pasan | `cobroverificado.zip` (git local; el commit del renombrado va después del 32c8cdb) | Ver estructura abajo |
 | Multiempresa/cumplimiento | **WIP** | commit 32c8cdb | Ver detalle abajo |
 | Docs | completas | `docs/` + `README.md` | Falta `docs/CUMPLIMIENTO.md` |
-| GitHub | no subido | — | Usuario debe crear repo vacío |
-| Despliegue | no | `deploy/setup-droplet.sh`, Caddy, systemd, Dockerfile | Requiere repo |
+| GitHub | subido, **privado** | `lorozco40/cobroverificado-codi` | — |
+| Despliegue | **en línea (modo demo)** | `https://cobroverificado.164-92-93-130.sslip.io/demo` · droplet TechConsultSolutions, Docker en 127.0.0.1:3200 + nginx/certbot, `/opt/cobroverificado` | Actualizar con `bash deploy/actualizar-droplet.sh`. No usar `setup-droplet.sh` ahí (Caddy choca con nginx) |
 | Prueba real con Pey | no | `npm run pey:probe` | Requiere API key del usuario |
 | Video | guion listo | `docs/VIDEO.md` | Grabar |
 

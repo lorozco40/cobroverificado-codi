@@ -152,6 +152,18 @@
 
 **Hecho**: 47 pruebas.
 
+## 2026-12-15 · Repo privado y demo publicada
+
+**Decisiones**
+
+1. Repo **privado** `lorozco40/cobroverificado-codi` en GitHub (se agregó `data/.secret` al `.gitignore`).
+2. Despliegue en el droplet propio (TechConsultSolutions, 164.92.93.130). Ese servidor ya tiene nginx en 80/443 con otros sitios, así que **no se usó `setup-droplet.sh`** (instala Caddy): la app corre en Docker con Node 22 en `127.0.0.1:3200`, con un sitio nuevo de nginx y certificado de certbot. El código se sube con `git archive` por SSH, sin credenciales de GitHub en el servidor (`deploy/actualizar-droplet.sh`).
+3. Sin dominio por ahora: `https://cobroverificado.164-92-93-130.sslip.io` (`/demo`). Datos en `/opt/cobroverificado/data`; `.env` con permisos 600.
+
+**Hecho**: demo pública en modo demo (sin API key de Pey), `DEMO_PUBLIC=1`, `DEMO_SIMULATION=1`, tienda demo sembrada. Probado en navegador: cobro → simular webhook → ✅ PAGO VERIFICADO. Los demás sitios del droplet siguen respondiendo.
+
+**Pendiente**: API key y webhook de Pey (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET` en `/opt/cobroverificado/.env`, webhook a `/webhooks/pey`), pago real de $1, video y registro en pey.build.
+
 ---
 
 _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qué y qué quedó pendiente._
