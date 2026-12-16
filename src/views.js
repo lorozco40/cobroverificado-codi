@@ -440,7 +440,7 @@ export function demoPage(m, { links = [], shows = [], chat = {}, mock, simulatio
 <section class="hero">
  <div>
   <h1>Prueba el cobro de principio a fin en dos minutos.</h1>
-  <p class="lead">Generas un cobro CoDi con la API de Pey, lo pagas (o simulas el webhook) y ves la pantalla del vendedor pasar de esperar a verificado. Ninguna captura de transferencia la pone en verde.</p>
+  <p class="lead">Generas un cobro CoDi con la API de Pey, lo pagas${simulation || mock ? ' (o simulas el webhook)' : ' desde tu app bancaria'} y ves la pantalla del vendedor pasar de esperar a verificado. Ninguna captura de transferencia la pone en verde.</p>
   <form method="post" action="/demo/panel" class="ctas"><input type="hidden" name="to" value="vender"><button class="btn go lg">Cobrar como vendedor</button></form>
   <p class="small muted" style="margin-top:14px">${mock ? 'Este servidor está en modo demo: los cobros son simulados.' : 'Este servidor usa la API real de Pey: los QR son cobros CoDi reales; prueba con $1.'}
   ${simulation || mock ? ' Si no quieres pagar, usa "Simular webhook de pago": recorre el mismo código que el webhook firmado de Pey, solo en esta tienda demo.' : ''}</p>
@@ -449,7 +449,7 @@ export function demoPage(m, { links = [], shows = [], chat = {}, mock, simulatio
   <h2>Qué vas a ver</h2>
   <ol class="steps">
    <li>Se crea el cobro con <code>POST /codi/qr</code> y la pantalla dice <b>Esperando pago</b>.</li>
-   <li>Lo mandas por WhatsApp y lo pagas desde tu app bancaria, o simulas el webhook.</li>
+   <li>Lo mandas por WhatsApp y lo pagas desde tu app bancaria${simulation || mock ? ', o simulas el webhook' : ''}.</li>
    <li>Llega <code>codi.qr.payment_received</code> con firma verificada y aparece el <b>sello verde</b>.</li>
    <li>El comprador ve su código de entrega y el vendedor lo captura al entregar.</li>
   </ol>
