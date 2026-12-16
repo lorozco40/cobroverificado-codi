@@ -185,3 +185,8 @@ _Agrega aquí una entrada por cada sesión de trabajo: qué se decidió, por qu�
 - `deploy/conectar-pey.sh`: pide la API key y el secreto del webhook sin mostrarlos, los guarda solo en el `.env` del servidor, recrea el contenedor y corre la prueba de $0.01.
 - La tienda demo del servidor tenía una cuenta simulada (`mock_ba_…`); el seed ahora la cambia por la cuenta vinculada a la API key cuando hay llave real, y el despliegue siembra con `--cuenta-de-la-llave`.
 - Decisión: sin botón "Simular webhook de pago" en la demo pública con Pey real (regla 6.2: lo simulado no cumple). `DEMO_SIMULATION=0` en el `.env` del servidor y `conectar-pey.sh` lo fuerza. Mientras no haya llave, el modo demo sigue simulando.
+
+## 2026-12-15 · Entrega en pey.build y video
+- Proyecto registrado y **enviado** en pey.build (título, descripción, sitio, video provisional, instrucciones con enlace al código). GitHub en el perfil; repo público hasta el 21-dic (tarea programada para volverlo privado). `CLAUDE.md` fuera del repo.
+- Beneficiario de la tienda demo = titular real de la CLABE de prueba de Pey (`DEMO_OWNER_NAME`), para no engañar al comprador.
+- Video de entrega grabado sobre el sitio en vivo con Pey real: cobro CoDi real (`POST /codi/qr`), push al celular (`POST /codi/pn`, la notificación llegó). El pago no se pudo completar: la cuenta Santander del autor tiene un bloqueo y no hubo otra persona con CoDi. El cierre del video lo dice tal cual y explica la reacción al webhook sin fingirla. Grabadores en `deploy/video/` (parte 1, parte 2 con pago real, cierre).
