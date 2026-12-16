@@ -5,3 +5,5 @@ data/*.db*
 data/.secret
 data/probe-qr.png
 video-entrega/
+CLAUDE.md
+docs/CHECKPOINT-*.md
