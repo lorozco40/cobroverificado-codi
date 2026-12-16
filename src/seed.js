@@ -28,6 +28,12 @@ if (config.pey.apiKey && String(m.bank_account_id || '').startsWith('mock_')) {
   m = getMerchantBySlug(slug);
   console.log('Cuenta simulada reemplazada por la cuenta vinculada a la API key.');
 }
+// El beneficiario que ve el comprador debe ser el titular real de la cuenta que recibe el dinero (regla 7.3).
+if (process.env.DEMO_OWNER_NAME && m.owner_name !== process.env.DEMO_OWNER_NAME) {
+  getDb().prepare('UPDATE merchants SET owner_name = ? WHERE id = ?').run(process.env.DEMO_OWNER_NAME, m.id);
+  m = getMerchantBySlug(slug);
+  console.log('Beneficiario de la tienda demo:', m.owner_name);
+}
 if (!listLinks(m.id).length) createLink(m.id, { title: 'Anticipo de reserva (prueba)', amount: 1 });
 if (!listEvents(m.id).length) createEvent(m.id, { title: 'Posada Tech CDMX', venue: 'Roma Norte, CDMX', startsAt: '2026-12-19T19:00:00-06:00', price: 1, capacity: 50 });
 const ev = listEvents(m.id)[0];

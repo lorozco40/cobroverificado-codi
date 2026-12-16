@@ -4,3 +4,4 @@ data/*.db*
 .DS_Store
 data/.secret
 data/probe-qr.png
+video-entrega/
